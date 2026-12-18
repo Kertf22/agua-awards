@@ -36,7 +36,9 @@ export function SubmitNomineeForm({
 }) {
   const router = useRouter();
   const id = useId();
-  const [nomineeType, setNomineeType] = useState<"text" | "image">("text");
+  const initialCategoryId = defaultCategoryId ?? (categories.length === 1 ? categories[0].id : "");
+  const [categoryId, setCategoryId] = useState(initialCategoryId);
+  const selectedCategory = categories.find((category) => category.id === categoryId);
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -67,7 +69,7 @@ export function SubmitNomineeForm({
       if (res.ok) {
         form.reset();
         setPreview(null);
-        setNomineeType("text");
+        setCategoryId(initialCategoryId);
         router.refresh();
         onSuccess?.();
       }
@@ -76,49 +78,30 @@ export function SubmitNomineeForm({
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
-      <div>
-        <label htmlFor={id + "-categoryId"} className={labelClass}>
-          Categoria *
-        </label>
-        <select
-          id={id + "-categoryId"}
-          name="categoryId"
-          required
-          defaultValue={defaultCategoryId ?? ""}
-          className={inputClass}
-        >
-          <option value="" disabled>
-            Escolha uma categoria…
-          </option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <fieldset>
-        <legend className={labelClass}>Tipo de indicação</legend>
-        <div className="flex gap-4">
-          {(["text", "image"] as const).map((type) => (
-            <label key={type} className="inline-flex cursor-pointer items-center gap-2">
-              <input
-                type="radio"
-                name="nomineeType"
-                value={type}
-                checked={nomineeType === type}
-                className="accent-water-dark"
-                onChange={() => {
-                  setNomineeType(type);
-                  setPreview(null);
-                }}
-              />
-              {type === "text" ? "Texto" : "Imagem"}
-            </label>
-          ))}
+      {categories.length === 1 ? (
+        <input type="hidden" name="categoryId" value={categories[0].id} />
+      ) : (
+        <div>
+          <label htmlFor={id + "-categoryId"} className={labelClass}>Categoria *</label>
+          <select
+            id={id + "-categoryId"}
+            name="categoryId"
+            required
+            value={categoryId}
+            className={inputClass}
+            onChange={(event) => {
+              setCategoryId(event.currentTarget.value);
+              setPreview(null);
+            }}
+          >
+            <option value="" disabled>Escolha uma categoria…</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>{category.name}</option>
+            ))}
+          </select>
         </div>
-      </fieldset>
-      {nomineeType === "text" ? (
+      )}
+      {selectedCategory?.nomineeType === "text" && (
         <div>
           <label htmlFor={id + "-title"} className={labelClass}>
             Nome ou frase *
@@ -133,7 +116,8 @@ export function SubmitNomineeForm({
             className={inputClass}
           />
         </div>
-      ) : (
+      )}
+      {selectedCategory?.nomineeType === "image" && (
         <div>
           <div className="mb-1.5 flex items-center gap-2">
             <label htmlFor={id + "-stickerFile"} className="text-sm font-semibold text-ink">Imagem ou GIF *</label>
@@ -159,7 +143,8 @@ export function SubmitNomineeForm({
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <input
-                id={id + "-stickerFile"}
+                key={categoryId}
+              id={id + "-stickerFile"}
                 name="stickerFile"
                 type="file"
                 required
@@ -191,8 +176,8 @@ export function SubmitNomineeForm({
       ) : null}
       <button
         type="submit"
-        disabled={pending}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-water-dark px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:cursor-wait"
+        disabled={pending || !selectedCategory}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-water-dark px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:cursor-not-allowed"
       >
         <Droplet className="size-4 text-aqua" />
         {pending ? "Enviando…" : "Enviar indicação"}
@@ -236,6 +221,14 @@ export function CreateCategoryForm() {
           placeholder="Ex.: Frase do Ano"
           className={inputClass}
         />
+      </div>
+      <div>
+        <label htmlFor="catNomineeType" className={labelClass}>Tipo de indicação *</label>
+        <select id="catNomineeType" name="nomineeType" required defaultValue="" className={inputClass}>
+          <option value="" disabled>Escolha um tipo…</option>
+          <option value="text">Texto</option>
+          <option value="image">Imagem ou GIF</option>
+        </select>
       </div>
       <div>
         <label htmlFor="catEmoji" className={labelClass}>

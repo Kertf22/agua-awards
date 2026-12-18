@@ -40,6 +40,18 @@ CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
 
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT CHECK (nominee_type IN ('text', 'image'));
+UPDATE categories AS category
+SET nominee_type = CASE
+  WHEN EXISTS (
+    SELECT 1 FROM nominees
+    WHERE category_id = category.id AND image_url <> ''
+  ) THEN 'image'
+  ELSE 'text'
+END
+WHERE nominee_type IS NULL;
+ALTER TABLE categories ALTER COLUMN nominee_type SET DEFAULT 'text';
+ALTER TABLE categories ALTER COLUMN nominee_type SET NOT NULL;
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
 ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
 CREATE TABLE IF NOT EXISTS user_votes (

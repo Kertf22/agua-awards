@@ -8,12 +8,15 @@ export type NomineeKind = "gif" | "image";
  */
 export const MAX_NOMINEE_IMAGE_UPLOAD_BYTES = 4 * 1024 * 1024;
 
+export type NomineeType = "text" | "image";
+
 export type Category = {
   id: string;
   slug: string;
   name: string;
   description: string;
   emoji: string;
+  nomineeType: NomineeType;
   createdAt: string;
 };
 

@@ -52,14 +52,18 @@ export async function updateCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const id = field(data, "id"); const name = field(data, "name").slice(0, 60);
   if (name.length < 3) throw new Error("Nome inválido.");
-  await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id]);
+  const nomineeType = field(data, "nomineeType");
+  if (nomineeType !== "text" && nomineeType !== "image") return;
+  await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
   refresh();
 }
 export async function addCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const name = field(data,"name").slice(0,60); if (name.length < 3) throw new Error("Nome inválido.");
   const slug = `${slugify(name) || "categoria"}-${randomUUID().slice(0,8)}`;
-  await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆"]);
+  const nomineeType = field(data, "nomineeType");
+  if (nomineeType !== "text" && nomineeType !== "image") return;
+  await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji, nominee_type) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5,$6)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆", nomineeType]);
   refresh();
 }
 export async function deleteCategory(data: FormData) {

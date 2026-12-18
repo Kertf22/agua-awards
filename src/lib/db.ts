@@ -4,6 +4,7 @@ import type {
   Database,
   Nominee,
   NomineeKind,
+  NomineeType,
 } from "./types";
 
 /** Banco Neon Postgres. Categorias e indicações são limitadas à temporada ativa. */
@@ -14,6 +15,7 @@ type CategoryRow = {
   name: string;
   description: string;
   emoji: string;
+  nominee_type: NomineeType;
   created_at: Date;
 };
 
@@ -83,6 +85,18 @@ CREATE TABLE IF NOT EXISTS nominees (
 );
 CREATE INDEX IF NOT EXISTS nominees_category_idx ON nominees (category_id);
 CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT CHECK (nominee_type IN ('text', 'image'));
+UPDATE categories AS category
+SET nominee_type = CASE
+  WHEN EXISTS (
+    SELECT 1 FROM nominees
+    WHERE category_id = category.id AND image_url <> ''
+  ) THEN 'image'
+  ELSE 'text'
+END
+WHERE nominee_type IS NULL;
+ALTER TABLE categories ALTER COLUMN nominee_type SET DEFAULT 'text';
+ALTER TABLE categories ALTER COLUMN nominee_type SET NOT NULL;
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
 ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
 CREATE TABLE IF NOT EXISTS user_votes (
@@ -126,6 +140,7 @@ function toCategory(row: CategoryRow): Category {
     name: row.name,
     description: row.description,
     emoji: row.emoji,
+    nomineeType: row.nominee_type,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -195,8 +210,8 @@ export async function listCategorySlugs(): Promise<string[]> {
 export async function insertCategory(category: Category, userId: string): Promise<void> {
   await ensureDatabase();
   await getPool().query(
-    `INSERT INTO categories (id, slug, name, description, emoji, created_at, season_id, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6, (SELECT id FROM seasons WHERE active), $7)`,
+    `INSERT INTO categories (id, slug, name, description, emoji, created_at, season_id, created_by, nominee_type)
+     VALUES ($1,$2,$3,$4,$5,$6, (SELECT id FROM seasons WHERE active), $7, $8)`,
     [
       category.id,
       category.slug,
@@ -205,15 +220,18 @@ export async function insertCategory(category: Category, userId: string): Promis
       category.emoji,
       category.createdAt,
       userId,
+      category.nomineeType,
     ],
   );
 }
 
-export async function insertNominee(nominee: Nominee, userId: string): Promise<void> {
+export async function insertNominee(nominee: Nominee, userId: string, nomineeType: NomineeType): Promise<boolean> {
   await ensureDatabase();
-  await getPool().query(
+  const { rowCount } = await getPool().query(
     `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+     SELECT $1, id, $3, $4, $5, $6, $7, $8, $9 FROM categories
+     WHERE id = $2 AND nominee_type = $10 AND season_id = (SELECT id FROM seasons WHERE active)
+     FOR SHARE`,
     [
       nominee.id,
       nominee.categoryId,
@@ -224,8 +242,10 @@ export async function insertNominee(nominee: Nominee, userId: string): Promise<v
       nominee.votes,
       nominee.createdAt,
       userId,
+      nomineeType,
     ],
   );
+  return rowCount === 1;
 }
 
 /**

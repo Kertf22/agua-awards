@@ -10,6 +10,7 @@ export function seedDatabase(): Database {
         description:
           "A figurinha mais usada, mais enviada e mais amada do grupo. A lenda do WhatsApp.",
         emoji: "🏆",
+        nomineeType: "image",
         createdAt: "2026-01-01T00:00:00.000Z",
       },
       {
@@ -19,6 +20,7 @@ export function seedDatabase(): Database {
         description:
           "Aquela que quebra qualquer clima sério em dois segundos. Riso garantido.",
         emoji: "😂",
+        nomineeType: "image",
         createdAt: "2026-01-01T00:00:00.000Z",
       },
       {
@@ -28,6 +30,7 @@ export function seedDatabase(): Database {
         description:
           "O loop perfeito: você assiste 47 vezes, manda de novo e continua tendo graça.",
         emoji: "🎬",
+        nomineeType: "image",
         createdAt: "2026-01-01T00:00:00.000Z",
       },
       {
@@ -37,6 +40,7 @@ export function seedDatabase(): Database {
         description:
           "Não é só uma figurinha. É patrimônio do grupo. Sobrevive a todas as eras.",
         emoji: "👑",
+        nomineeType: "image",
         createdAt: "2026-01-01T00:00:00.000Z",
       },
     ],

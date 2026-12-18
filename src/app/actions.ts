@@ -110,35 +110,33 @@ export async function voteForNominee(
 export async function createNominee(formData: FormData): Promise<ActionResult> {
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
-  const nomineeType = text(formData, "nomineeType");
-  const isImage = nomineeType === "image";
-  const title = text(formData, "title");
   const categoryId = text(formData, "categoryId");
-  const file = formData.get("stickerFile");
-  const hasFile = file instanceof File && file.size > 0;
-
-  if (nomineeType && nomineeType !== "text" && !isImage) {
-    return { ok: false, message: "Escolha texto ou imagem." };
-  }
-  if (!isImage && title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
-  if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
-  if (isImage && !hasFile) return { ok: false, message: "Selecione uma imagem ou GIF." };
   if (!categoryId) return { ok: false, message: "Escolha uma categoria." };
 
   const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
+  const isImage = category.nomineeType === "image";
+  const title = text(formData, "title");
   let imageUrl = "";
-  if (hasFile && nomineeType !== "text") {
+
+  if (isImage) {
+    const file = formData.get("stickerFile");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, message: "Esta categoria exige uma imagem ou GIF." };
+    }
     const upload = await nomineeImageDataUrlFromUpload(file);
     if ("errorMessage" in upload) return { ok: false, message: upload.errorMessage };
     imageUrl = upload.imageDataUrl;
+  } else {
+    if (title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
+    if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   }
 
   const kind = detectKind(imageUrl);
   const nomineeTitle = isImage ? (kind === "gif" ? "GIF" : "Imagem") : title;
 
-  await insertNominee({
+  const inserted = await insertNominee({
     id: randomUUID(),
     categoryId,
     title: nomineeTitle,
@@ -147,7 +145,8 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     kind,
     votes: 0,
     createdAt: new Date().toISOString(),
-  }, user.id);
+  }, user.id, category.nomineeType);
+  if (!inserted) return { ok: false, message: "A categoria mudou. Atualize a página e tente novamente." };
   revalidatePath("/", "layout");
   return {
     ok: true,
@@ -164,6 +163,10 @@ export async function createCategory(
   const name = text(formData, "name");
   const description = text(formData, "description");
   const emoji = text(formData, "emoji") || "🏆";
+  const nomineeType = text(formData, "nomineeType");
+  if (nomineeType !== "text" && nomineeType !== "image") {
+    return { ok: false, message: "Escolha o tipo de indicação da categoria." };
+  }
 
   if (name.length < 3) {
     return { ok: false, message: "O nome da categoria precisa de 3+ letras." };
@@ -183,6 +186,7 @@ export async function createCategory(
     name: name.slice(0, 60),
     description: description.slice(0, 200),
     emoji: emoji.slice(0, 8),
+    nomineeType,
     createdAt: new Date().toISOString(),
   }, user.id);
   revalidatePath("/", "layout");
