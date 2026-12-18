@@ -118,6 +118,10 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
 
   const isImage = category.nomineeType === "image";
   const title = text(formData, "title");
+  const saidBy = isImage ? undefined : text(formData, "saidBy") || user.name;
+  if (saidBy && saidBy.length > 60) {
+    return { ok: false, message: "Use até 60 caracteres em Dita por." };
+  }
   let imageUrl = "";
 
   if (isImage) {
@@ -141,6 +145,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     categoryId,
     title: nomineeTitle,
     author: user.name,
+    saidBy,
     imageUrl,
     kind,
     votes: 0,

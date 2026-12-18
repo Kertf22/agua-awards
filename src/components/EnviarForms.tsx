@@ -38,7 +38,7 @@ export function SubmitNomineeForm({
   const id = useId();
   const initialCategoryId = defaultCategoryId ?? (categories.length === 1 ? categories[0].id : "");
   const [categoryId, setCategoryId] = useState(initialCategoryId);
-  const selectedCategory = categories.find((category) => category.id === categoryId);
+  const selectedCategory = categories.length === 1 ? categories[0] : categories.find((category) => category.id === categoryId);
   const [preview, setPreview] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,8 +101,8 @@ export function SubmitNomineeForm({
           </select>
         </div>
       )}
-      {selectedCategory?.nomineeType === "text" && (
-        <div>
+      {selectedCategory && selectedCategory.nomineeType !== "image" && (
+        <div className="space-y-4">
           <label htmlFor={id + "-title"} className={labelClass}>
             Nome ou frase *
           </label>
@@ -115,6 +115,20 @@ export function SubmitNomineeForm({
             placeholder="Ex.: Marina, Gato julgando ou “Só mais cinco minutos”"
             className={inputClass}
           />
+          <div>
+            <label htmlFor={id + "-saidBy"} className={labelClass}>Dita por</label>
+            <input
+              id={id + "-saidBy"}
+              name="saidBy"
+              maxLength={60}
+              placeholder="Nome da pessoa"
+              aria-describedby={id + "-saidBy-help"}
+              className={inputClass}
+            />
+            <p id={id + "-saidBy-help"} className="mt-1 text-xs text-faded">
+              Deixe em branco se foi você.
+            </p>
+          </div>
         </div>
       )}
       {selectedCategory?.nomineeType === "image" && (

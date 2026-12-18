@@ -24,6 +24,7 @@ type NomineeRow = {
   category_id: string;
   title: string;
   author: string;
+  said_by: string | null;
   image_url: string;
   kind: NomineeKind;
   votes: number;
@@ -99,6 +100,7 @@ ALTER TABLE categories ALTER COLUMN nominee_type SET DEFAULT 'text';
 ALTER TABLE categories ALTER COLUMN nominee_type SET NOT NULL;
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
 ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
+ALTER TABLE nominees ADD COLUMN IF NOT EXISTS said_by TEXT;
 CREATE TABLE IF NOT EXISTS user_votes (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
@@ -121,7 +123,7 @@ export function ensureDatabase(): Promise<void> {
       const tablesExisted = existing.length > 0;
       await pool.query(SCHEMA_SQL);
       if (tablesExisted) return;
-      await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ($1, $2, true, '2026-12-31T22:30:00-03:00') ON CONFLICT DO NOTHING`, ["initial", String(new Date().getFullYear())]);
+      await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ('initial', EXTRACT(YEAR FROM CURRENT_DATE)::int::text, true, '2026-12-31T22:30:00-03:00') ON CONFLICT DO NOTHING`);
 
 
     })().catch((error) => {
@@ -151,6 +153,7 @@ function toNominee(row: NomineeRow): Nominee {
     categoryId: row.category_id,
     title: row.title,
     author: row.author,
+    saidBy: row.said_by ?? undefined,
     imageUrl: row.image_url,
     kind: row.kind,
     votes: row.votes,
@@ -228,8 +231,8 @@ export async function insertCategory(category: Category, userId: string): Promis
 export async function insertNominee(nominee: Nominee, userId: string, nomineeType: NomineeType): Promise<boolean> {
   await ensureDatabase();
   const { rowCount } = await getPool().query(
-    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by)
-     SELECT $1, id, $3, $4, $5, $6, $7, $8, $9 FROM categories
+    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by, said_by)
+     SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $11 FROM categories
      WHERE id = $2 AND nominee_type = $10 AND season_id = (SELECT id FROM seasons WHERE active)
      FOR SHARE`,
     [
@@ -243,6 +246,7 @@ export async function insertNominee(nominee: Nominee, userId: string, nomineeTyp
       nominee.createdAt,
       userId,
       nomineeType,
+      nominee.saidBy ?? null,
     ],
   );
   return rowCount === 1;

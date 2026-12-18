@@ -68,7 +68,8 @@ export function RankingList({
                 {nominee.title}
               </span>
               <span className="block truncate text-xs text-faded sm:text-[13px]">
-                por {nominee.author}
+                Criado por {nominee.author}
+                {nominee.saidBy && ` · Dita por ${nominee.saidBy}`}
                 {showCategory && category
                   ? ` · ${category.emoji} ${category.name}`
                   : ""}
