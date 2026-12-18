@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <rect width="400" height="400" rx="48" fill="#0A2233"/>
+  <circle cx="70" cy="70" r="90" fill="#B388FF" opacity="0.18"/>
+  <circle cx="340" cy="330" r="120" fill="#B388FF" opacity="0.14"/>
+  <circle cx="330" cy="60" r="46" fill="#B388FF" opacity="0.25"/>
+  <circle cx="60" cy="340" r="54" fill="#B388FF" opacity="0.22"/>
+  <text x="200" y="255" font-size="190" text-anchor="middle">🎤</text>
+</svg>

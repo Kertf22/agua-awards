@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 💧 Água Awards
 
-## Getting Started
+App Next.js de premiação de figurinhas: diversas **categorias**, figurinhas e
+GIFs concorrendo, **votação** e **ranking** ao vivo.
 
-First, run the development server:
+## Como rodar
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## O que já tem (v1)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- **Categorias** — ex.: Melhor Figurinha, Mais Engraçada, Melhor GIF, Ícone Eterno
+  (`/`, clique numa categoria)
+- **Votação** — na página da categoria, em cada figurinha/GIF. Vale
+  **1 voto por categoria** por navegador (cookie); votar em outra figurinha
+  **troca** o voto.
+- **Ranking**
+  - Por categoria: na lateral da página da categoria, ordenado por votos.
+  - Geral: `/ranking` — todas as figurinhas + pódio (top 3) de cada categoria.
+- **Enviar figurinha/GIF** — `/enviar`: cola a URL direta da imagem
+  (`.png`, `.jpg`, `.webp`, `.svg`…) ou do `.gif`, com prévia e tipo detectado.
+- **Criar categoria** — também em `/enviar`.
 
-## Learn More
+## Banco simples
 
-To learn more about Next.js, take a look at the following resources:
+Sem servidor de banco: os dados ficam num JSON em `data/db.json`
+(`categories` + `nominees`, com `votes`). Na primeira leitura, se o arquivo
+não existir, ele é criado a partir do seed em `src/lib/seed.ts`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Para voltar ao estado inicial, apague `data/db.json` e reinicie/recarregue —
+o seed é recriado. As figurinhas de exemplo são SVGs locais em
+`public/stickers/`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```text
+src/lib/db.ts     leitura/escrita do JSON + slug + ordenação do ranking
+src/lib/seed.ts   categorias e figurinhas iniciais
+src/lib/votes.ts  voto por categoria no cookie
+src/app/actions.ts Server Actions: votar, enviar figurinha, criar categoria
+```
 
-## Deploy on Vercel
+## Próximos passos possíveis
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Upload de arquivo (hoje é por URL)
+- Login / autor da figurinha
+- Trocar o JSON por SQLite/Postgres quando o grupo crescer
+- Encerramento da votação com tela de vencedores
