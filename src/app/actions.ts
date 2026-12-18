@@ -122,6 +122,8 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   if (saidBy && saidBy.length > 60) {
     return { ok: false, message: "Use até 60 caracteres em Dita por." };
   }
+  if (title.length < 2) return { ok: false, message: isImage ? "Informe uma descrição para a imagem ou GIF." : "Informe o nome ou a frase da indicação." };
+  if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   let imageUrl = "";
 
   if (isImage) {
@@ -132,13 +134,10 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     const upload = await nomineeImageDataUrlFromUpload(file);
     if ("errorMessage" in upload) return { ok: false, message: upload.errorMessage };
     imageUrl = upload.imageDataUrl;
-  } else {
-    if (title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
-    if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   }
 
   const kind = detectKind(imageUrl);
-  const nomineeTitle = isImage ? (kind === "gif" ? "GIF" : "Imagem") : title;
+  const nomineeTitle = title;
 
   const inserted = await insertNominee({
     id: randomUUID(),

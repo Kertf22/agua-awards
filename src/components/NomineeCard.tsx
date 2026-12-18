@@ -38,11 +38,6 @@ export function NomineeCard({
           />
           {String(rank).padStart(2, "0")}º
         </span>}
-        {nominee.imageUrl ? (
-          <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-foam px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-sm">
-            {nominee.kind === "gif" ? "GIF" : "Imagem"}
-          </span>
-        ) : null}
         {voted ? (
           <span className="pointer-events-none absolute bottom-3 right-3 flex -rotate-2 items-center gap-1.5 rounded-full bg-coral px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
             <Droplet className="size-3.5 text-white" />
@@ -53,9 +48,11 @@ export function NomineeCard({
 
       <div className="space-y-3 p-4">
         <div>
-          <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
-            {nominee.title}
-          </h3>
+          {!(nominee.imageUrl && ["Imagem", "GIF"].includes(nominee.title)) && (
+            <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
+              {nominee.title}
+            </h3>
+          )}
           <p className="mt-1 text-sm text-faded">Criado por {nominee.author}</p>
           {nominee.saidBy && <p className="text-sm text-faded">Dita por {nominee.saidBy}</p>}
         </div>

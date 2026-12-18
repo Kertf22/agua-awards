@@ -132,7 +132,12 @@ export function SubmitNomineeForm({
         </div>
       )}
       {selectedCategory?.nomineeType === "image" && (
-        <div>
+        <div className="space-y-4">
+          <div>
+            <label htmlFor={id + "-image-description"} className={labelClass}>Descrição *</label>
+            <input id={id + "-image-description"} name="title" required minLength={2} maxLength={280} placeholder="Descreva a imagem ou GIF" className={inputClass} />
+          </div>
+          <div>
           <div className="mb-1.5 flex items-center gap-2">
             <label htmlFor={id + "-stickerFile"} className="text-sm font-semibold text-ink">Imagem ou GIF *</label>
             <details className="relative">
@@ -175,6 +180,7 @@ export function SubmitNomineeForm({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={preview} alt="Prévia da imagem ou GIF selecionado" className="size-16 shrink-0 bg-foam object-contain sm:size-24" />
             )}
+          </div>
           </div>
         </div>
       )}
