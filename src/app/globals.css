@@ -79,7 +79,7 @@ body {
 /* Tipografia uniforme e detalhes mais contidos para deixar o conteúdo em foco. */
 .font-display { letter-spacing: -0.035em; }
 .font-mono { letter-spacing: 0.08em; }
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid var(--color-water);
   outline-offset: 3px;
 }
@@ -169,4 +169,25 @@ textarea:focus-visible {
 @keyframes panel-enter {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Indica ações disponíveis sem alterar o cursor dos campos de texto. */
+:where(a[href], button:not(:disabled), summary, select:not(:disabled), input[type="file"]:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input::file-selector-button) {
+  cursor: pointer;
+}
+
+:where(button:disabled, select:disabled, input:disabled) {
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  :where(button:not(:disabled), summary, select:not(:disabled), input[type="file"]:not(:disabled)):hover {
+    outline: 2px solid var(--color-water);
+    outline-offset: 2px;
+  }
+
+  :where(a[href]):hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
 }
