@@ -96,8 +96,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <footer className="relative z-10 border-t border-white/10 py-8">
           <p className="mx-auto max-w-6xl px-4 text-sm text-cream/60 sm:px-6">
             Água Awards — premiação de figurinhas decidida por voto. 1 voto por
-            categoria (pode trocar). Banco simples em{" "}
-            <code className="rounded bg-white/10 px-1">data/db.json</code>.
+            categoria (pode trocar). Banco: Neon Postgres via{" "}
+            <code className="rounded bg-white/10 px-1">DATABASE_URL</code>.
           </p>
         </footer>
       </body>

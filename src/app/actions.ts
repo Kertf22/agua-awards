@@ -3,11 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import {
+  applyVote,
   detectKind,
-  readDatabase,
+  getCategoryById,
+  getNomineeById,
+  insertCategory,
+  insertNominee,
+  listCategorySlugs,
   slugify,
   uniqueSlug,
-  writeDatabase,
 } from "@/lib/db";
 import { readVoteMap, saveVoteMap } from "@/lib/votes";
 
@@ -22,31 +26,29 @@ function text(formData: FormData, key: string): string {
 
 /**
  * 1 voto por categoria (cookie). Votar em outra figurinha da mesma
- * categoria.move o voto: decrementa a anterior, incrementa a nova.
+ * categoria move o voto no Postgres (transação em applyVote).
  * Chamar via onClick a partir de um Client Component.
  */
 export async function voteForNominee(
   nomineeId: string,
 ): Promise<ActionResult> {
-  const db = await readDatabase();
-  const nominee = db.nominees.find((n) => n.id === nomineeId);
+  const nominee = await getNomineeById(nomineeId);
   if (!nominee) return { ok: false, message: "Figurinha não encontrada." };
 
   const votes = await readVoteMap();
-  const previousId = votes[nominee.categoryId];
+  const previousId = votes[nominee.categoryId] ?? null;
 
   if (previousId === nomineeId) {
     return { ok: false, message: "Você já votou nesta figurinha." };
   }
 
-  if (previousId) {
-    const previous = db.nominees.find((n) => n.id === previousId);
-    if (previous) previous.votes = Math.max(0, previous.votes - 1);
-  }
+  const applied = await applyVote({
+    nomineeId,
+    previousNomineeId: previousId,
+  });
+  if (!applied) return { ok: false, message: "Figurinha não encontrada." };
 
-  nominee.votes += 1;
   votes[nominee.categoryId] = nomineeId;
-  await writeDatabase(db);
   await saveVoteMap(votes);
   revalidatePath("/", "layout");
 
@@ -73,11 +75,10 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     };
   }
 
-  const db = await readDatabase();
-  const category = db.categories.find((c) => c.id === categoryId);
+  const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
-  db.nominees.push({
+  await insertNominee({
     id: randomUUID(),
     categoryId,
     title: title.slice(0, 80),
@@ -87,7 +88,6 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     votes: 0,
     createdAt: new Date().toISOString(),
   });
-  await writeDatabase(db);
   revalidatePath("/", "layout");
   return {
     ok: true,
@@ -106,13 +106,9 @@ export async function createCategory(
     return { ok: false, message: "O nome da categoria precisa de 3+ letras." };
   }
 
-  const db = await readDatabase();
-  const slug = uniqueSlug(
-    slugify(name),
-    db.categories.map((c) => c.slug),
-  );
+  const slug = uniqueSlug(slugify(name), await listCategorySlugs());
 
-  db.categories.push({
+  await insertCategory({
     id: randomUUID(),
     slug,
     name: name.slice(0, 60),
@@ -120,7 +116,6 @@ export async function createCategory(
     emoji: emoji.slice(0, 8),
     createdAt: new Date().toISOString(),
   });
-  await writeDatabase(db);
   revalidatePath("/", "layout");
   return { ok: true, message: `Categoria “${name}” criada!` };
 }

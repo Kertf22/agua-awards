@@ -1,28 +1,279 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import type { Database } from "./types";
+import { Pool } from "pg";
+import type {
+  Category,
+  Database,
+  Nominee,
+  NomineeKind,
+} from "./types";
 import { seedDatabase } from "./seed";
 
-const dbPath = path.join(process.cwd(), "data", "db.json");
+/**
+ * Banco: Neon Postgres via DATABASE_URL (pooler).
+ * Schema + seed são aplicados na primeira leitura (idempotente):
+ * CREATE TABLE IF NOT EXISTS … e INSERT só se `categories` estiver vazia.
+ * Ver db/schema.sql.
+ */
 
-export async function readDatabase(): Promise<Database> {
-  try {
-    const raw = await readFile(dbPath, "utf-8");
-    const parsed = JSON.parse(raw) as Database;
-    if (!Array.isArray(parsed.categories) || !Array.isArray(parsed.nominees)) {
-      throw new Error("db.json inválido");
+type CategoryRow = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  emoji: string;
+  created_at: Date;
+};
+
+type NomineeRow = {
+  id: string;
+  category_id: string;
+  title: string;
+  author: string;
+  image_url: string;
+  kind: NomineeKind;
+  votes: number;
+  created_at: Date;
+};
+
+const globalForPool = globalThis as typeof globalThis & {
+  __aguaAwardsPool?: Pool;
+  __aguaAwardsReady?: Promise<void>;
+};
+
+export function getPool(): Pool {
+  if (!globalForPool.__aguaAwardsPool) {
+    const connectionString = process.env.DATABASE_URL;
+    if (!connectionString) {
+      throw new Error(
+        "DATABASE_URL não definida. Copie .env.example para .env.local e preencha com a conexão do Neon.",
+      );
     }
-    return parsed;
-  } catch {
-    const seed = seedDatabase();
-    await writeDatabase(seed);
-    return seed;
+    globalForPool.__aguaAwardsPool = new Pool({
+      connectionString,
+      max: 5,
+    });
   }
+  return globalForPool.__aguaAwardsPool;
 }
 
-export async function writeDatabase(db: Database): Promise<void> {
-  await mkdir(path.dirname(dbPath), { recursive: true });
-  await writeFile(dbPath, `${JSON.stringify(db, null, 2)}\n`, "utf-8");
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS categories (
+  id          TEXT PRIMARY KEY,
+  slug        TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  emoji       TEXT NOT NULL DEFAULT '🏆',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS nominees (
+  id          TEXT PRIMARY KEY,
+  category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  author      TEXT NOT NULL DEFAULT 'Anônimo',
+  image_url   TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('gif', 'image')),
+  votes       INT NOT NULL DEFAULT 0 CHECK (votes >= 0),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS nominees_category_idx ON nominees (category_id);
+CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
+`;
+
+export function ensureDatabase(): Promise<void> {
+  if (!globalForPool.__aguaAwardsReady) {
+    globalForPool.__aguaAwardsReady = (async () => {
+      const pool = getPool();
+      await pool.query(SCHEMA_SQL);
+
+      const { rows } = await pool.query<{ count: string }>(
+        "SELECT COUNT(*)::text AS count FROM categories",
+      );
+      if (Number(rows[0].count) > 0) return;
+
+      const seed = seedDatabase();
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        for (const c of seed.categories) {
+          await client.query(
+            `INSERT INTO categories (id, slug, name, description, emoji, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`,
+            [c.id, c.slug, c.name, c.description, c.emoji, c.createdAt],
+          );
+        }
+        for (const n of seed.nominees) {
+          await client.query(
+            `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+            [
+              n.id,
+              n.categoryId,
+              n.title,
+              n.author,
+              n.imageUrl,
+              n.kind,
+              n.votes,
+              n.createdAt,
+            ],
+          );
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
+    })().catch((error) => {
+      // permite tentar de novo na próxima leitura se a conexão falhar
+      globalForPool.__aguaAwardsReady = undefined;
+      throw error;
+    });
+  }
+  return globalForPool.__aguaAwardsReady;
+}
+
+function toCategory(row: CategoryRow): Category {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    description: row.description,
+    emoji: row.emoji,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+function toNominee(row: NomineeRow): Nominee {
+  return {
+    id: row.id,
+    categoryId: row.category_id,
+    title: row.title,
+    author: row.author,
+    imageUrl: row.image_url,
+    kind: row.kind,
+    votes: row.votes,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+export async function readDatabase(): Promise<Database> {
+  await ensureDatabase();
+  const pool = getPool();
+  const [categories, nominees] = await Promise.all([
+    pool.query<CategoryRow>(
+      "SELECT * FROM categories ORDER BY created_at ASC, slug ASC",
+    ),
+    pool.query<NomineeRow>(
+      "SELECT * FROM nominees ORDER BY created_at ASC, title ASC",
+    ),
+  ]);
+  return {
+    categories: categories.rows.map(toCategory),
+    nominees: nominees.rows.map(toNominee),
+  };
+}
+
+export async function getNomineeById(id: string): Promise<Nominee | null> {
+  await ensureDatabase();
+  const { rows } = await getPool().query<NomineeRow>(
+    "SELECT * FROM nominees WHERE id = $1",
+    [id],
+  );
+  return rows[0] ? toNominee(rows[0]) : null;
+}
+
+export async function getCategoryById(id: string): Promise<Category | null> {
+  await ensureDatabase();
+  const { rows } = await getPool().query<CategoryRow>(
+    "SELECT * FROM categories WHERE id = $1",
+    [id],
+  );
+  return rows[0] ? toCategory(rows[0]) : null;
+}
+
+export async function listCategorySlugs(): Promise<string[]> {
+  await ensureDatabase();
+  const { rows } = await getPool().query<{ slug: string }>(
+    "SELECT slug FROM categories",
+  );
+  return rows.map((r) => r.slug);
+}
+
+export async function insertCategory(category: Category): Promise<void> {
+  await ensureDatabase();
+  await getPool().query(
+    `INSERT INTO categories (id, slug, name, description, emoji, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6)`,
+    [
+      category.id,
+      category.slug,
+      category.name,
+      category.description,
+      category.emoji,
+      category.createdAt,
+    ],
+  );
+}
+
+export async function insertNominee(nominee: Nominee): Promise<void> {
+  await ensureDatabase();
+  await getPool().query(
+    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      nominee.id,
+      nominee.categoryId,
+      nominee.title,
+      nominee.author,
+      nominee.imageUrl,
+      nominee.kind,
+      nominee.votes,
+      nominee.createdAt,
+    ],
+  );
+}
+
+/**
+ * Aplica 1 voto (transação): decrementa o voto anterior da mesma categoria,
+ * se houver, e incrementa o novo. Retorna a categoria da figurinha votada.
+ */
+export async function applyVote({
+  nomineeId,
+  previousNomineeId,
+}: {
+  nomineeId: string;
+  previousNomineeId?: string | null;
+}): Promise<{ categoryId: string } | null> {
+  await ensureDatabase();
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    const { rows } = await client.query<NomineeRow>(
+      "SELECT * FROM nominees WHERE id = $1 FOR UPDATE",
+      [nomineeId],
+    );
+    if (!rows[0]) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    if (previousNomineeId && previousNomineeId !== nomineeId) {
+      await client.query(
+        "UPDATE nominees SET votes = GREATEST(votes - 1, 0) WHERE id = $1",
+        [previousNomineeId],
+      );
+    }
+    await client.query(
+      "UPDATE nominees SET votes = votes + 1 WHERE id = $1",
+      [nomineeId],
+    );
+    await client.query("COMMIT");
+    return { categoryId: rows[0].category_id };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export function slugify(input: string): string {

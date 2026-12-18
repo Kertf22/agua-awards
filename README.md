@@ -26,26 +26,37 @@ Abra http://localhost:3000
   (`.png`, `.jpg`, `.webp`, `.svg`…) ou do `.gif`, com prévia e tipo detectado.
 - **Criar categoria** — também em `/enviar`.
 
-## Banco simples
+## Banco — Neon Postgres
 
-Sem servidor de banco: os dados ficam num JSON em `data/db.json`
-(`categories` + `nominees`, com `votes`). Na primeira leitura, se o arquivo
-não existir, ele é criado a partir do seed em `src/lib/seed.ts`.
+Dados em **Postgres (Neon)**, acessado por `DATABASE_URL` (driver `pg`).
+O segredo fica só em `.env.local` (ignorado pelo git) — copie `.env.example`
+para `.env.local` e preencha com a conexão do painel Neon.
 
-Para voltar ao estado inicial, apague `data/db.json` e reinicie/recarregue —
-o seed é recriado. As figurinhas de exemplo são SVGs locais em
+Na primeira leitura, `ensureDatabase()` em `src/lib/db.ts` cria as tabelas
+se não existirem (`CREATE TABLE IF NOT EXISTS`, schema de referência em
+`db/schema.sql`) e insere o seed de `src/lib/seed.ts` se `categories`
+estiver vazia. As figurinhas de exemplo são SVGs locais em
 `public/stickers/`.
 
+```bash
+npm run db:check   # confere tabelas, contagens e líder no Neon
+```
+
+Para recomeçar do zero no banco: apague as linhas de `categories`
+(no painel do Neon) e recarregue o app — o seed volta.
+
 ```text
-src/lib/db.ts     leitura/escrita do JSON + slug + ordenação do ranking
-src/lib/seed.ts   categorias e figurinhas iniciais
-src/lib/votes.ts  voto por categoria no cookie
+src/lib/db.ts      pool pg + schema/seed + queries (voto em transação)
+src/lib/seed.ts    categorias e figurinhas iniciais
+src/lib/votes.ts   voto por categoria no cookie
 src/app/actions.ts Server Actions: votar, enviar figurinha, criar categoria
+db/schema.sql      schema de referência (categories, nominees)
+scripts/check-db.mjs  verificação rápida da conexão
 ```
 
 ## Próximos passos possíveis
 
 - Upload de arquivo (hoje é por URL)
 - Login / autor da figurinha
-- Trocar o JSON por SQLite/Postgres quando o grupo crescer
 - Encerramento da votação com tela de vencedores
+- ORM (Drizzle/Prisma) e migrations formais, se o schema crescer
