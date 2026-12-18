@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createCategory, createNominee } from "@/app/actions";
@@ -8,7 +8,7 @@ import type { Category } from "@/lib/types";
 import { Droplet } from "./Droplet";
 
 const inputClass =
-  "w-full rounded-xl border border-ink/15 bg-foam/60 px-3.5 py-2.5 text-sm text-ink placeholder:text-faded/70 transition focus:border-water focus:bg-white focus:outline-none focus:ring-2 focus:ring-water/20";
+  "w-full rounded-lg border border-ink/15 bg-foam/60 px-3.5 py-2.5 text-sm text-ink placeholder:text-faded/70 transition focus:border-water focus:bg-white focus:outline-none focus:ring-2 focus:ring-water/20";
 const labelClass = "mb-1.5 block text-sm font-semibold text-ink/80";
 
 function ResultMessage({ message }: { message: string | null }) {
@@ -36,6 +36,16 @@ export function SubmitNomineeForm({
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<string | null>(null);
   const [resultHref, setResultHref] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    return () => {
+      form?.reset();
+      setResult(null);
+      setResultHref(null);
+    };
+  }, []);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -53,7 +63,7 @@ export function SubmitNomineeForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-4">
+    <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <div>
         <label htmlFor="title" className={labelClass}>
           Nome ou frase *
@@ -80,7 +90,24 @@ export function SubmitNomineeForm({
         />
       </div>
       <div>
-        <label htmlFor="stickerFile" className={labelClass}>Imagem ou GIF (opcional)</label>
+        <div className="mb-1.5 flex items-center gap-2">
+          <label htmlFor="stickerFile" className="text-sm font-semibold text-ink/80">Imagem ou GIF (opcional)</label>
+          <details className="relative">
+            <summary aria-label="Como pegar uma figurinha do WhatsApp" className="flex size-6 cursor-pointer list-none items-center justify-center rounded-full border border-water text-xs font-bold text-water-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-water">i</summary>
+            <div className="fixed inset-x-4 top-1/2 z-50 max-h-[80dvh] -translate-y-1/2 overflow-y-auto rounded-lg border border-ink/15 bg-white p-5 text-sm leading-relaxed text-ink shadow-lg sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2">
+              <h3 className="mb-3 text-base font-bold">Como pegar uma figurinha do WhatsApp</h3>
+              <p className="font-semibold">Pelo computador</p>
+              <ol className="mb-3 list-decimal space-y-1 pl-5">
+                <li>Abra o WhatsApp Web ou o aplicativo no computador e encontre a figurinha na conversa.</li>
+                <li>Clique com o botão direito na figurinha e escolha a opção para salvar a imagem, se disponível.</li>
+                <li>Volte aqui, clique no campo de arquivo e selecione a imagem salva.</li>
+              </ol>
+              <p className="font-semibold">Pelo celular</p>
+              <p>Se não conseguir salvar a figurinha diretamente, envie-a para uma conversa com você mesmo e abra essa conversa no computador para salvá-la. Você também pode usar uma captura de tela.</p>
+              <p className="mt-3 text-xs text-faded">Aceitamos arquivos WebP, GIF, PNG, JPG, SVG e AVIF de até 4 MB.</p>
+            </div>
+          </details>
+        </div>
         <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} />
         <p className="mt-1.5 text-xs text-faded">Até 4 MB.</p>
       </div>

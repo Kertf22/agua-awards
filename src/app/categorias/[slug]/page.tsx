@@ -30,7 +30,7 @@ export default async function CategoryPage({
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
       {/* Cabeçalho — painel de água profunda */}
-      <section className="reveal relative overflow-hidden rounded-[32px] bg-abyss text-foam">
+      <section className="relative overflow-hidden rounded-lg border border-abyss bg-abyss text-foam">
         <div aria-hidden className="hero-water absolute inset-0" />
         <Droplet
           aria-hidden
@@ -91,7 +91,7 @@ export default async function CategoryPage({
       </section>
 
       {ranked.length === 0 ? (
-        <div className="mt-12 rounded-[28px] border border-dashed border-water/40 bg-card/60 px-6 py-14 text-center">
+        <div className="mt-12 rounded-lg border border-ink/15 bg-card/60 px-6 py-14 text-center">
           <Droplet className="mx-auto size-8 text-water" />
           <p className="mt-3 font-display text-xl font-semibold">
             Nenhuma indicação nesta categoria ainda.
@@ -133,7 +133,7 @@ export default async function CategoryPage({
             aria-label={`Ranking de ${category.name}`}
             className="lg:sticky lg:top-24 lg:self-start"
           >
-            <div className="rounded-[28px] border border-ink/10 bg-card p-5 sm:p-6">
+            <div className="rounded-lg border border-ink/15 bg-card p-5 sm:p-6">
               <h2 className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight">
                 <Droplet className="size-5 text-water" />
                 Ranking ao vivo

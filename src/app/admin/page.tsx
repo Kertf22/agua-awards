@@ -1,0 +1,26 @@
+import { isAdmin } from "@/lib/admin";
+import { ensureDatabase, getPool, readDatabase } from "@/lib/db";
+import { addCategory, createSeason, deleteCategory, deleteNominee, login, logout, updateCategory, updateNominee } from "./actions";
+
+export const instant = false;
+const input = "w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-ink";
+const button = "rounded-lg bg-abyss px-4 py-2 font-semibold text-foam";
+const card = "rounded-lg border border-ink/15 bg-card p-5";
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+  if (!(await isAdmin())) {
+    const params = await searchParams;
+    return <main className="mx-auto max-w-md px-4 py-12"><h1 className="mb-6 font-display text-4xl">Admin</h1><form action={login} className={`${card} space-y-4`}><label className="block">Usuário<input className={input} name="username" autoComplete="username" required /></label><label className="block">Senha<input className={input} name="password" type="password" autoComplete="current-password" required /></label>{params.erro && <p role="alert">Usuário ou senha inválidos.</p>}<button className={button}>Entrar</button></form></main>;
+  }
+  await ensureDatabase();
+  const [db, seasons] = await Promise.all([
+    readDatabase(),
+    getPool().query<{ id: string; name: string; active: boolean; categories: number; nominees: number; votes: number }>(`SELECT s.id, s.name, s.active, count(DISTINCT c.id)::int AS categories, count(n.id)::int AS nominees, COALESCE(sum(n.votes), 0)::int AS votes FROM seasons s LEFT JOIN categories c ON c.season_id=s.id LEFT JOIN nominees n ON n.category_id=c.id GROUP BY s.id ORDER BY s.created_at DESC`),
+  ]);
+  return <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+    <header className="flex items-center justify-between"><h1 className="font-display text-4xl">Painel admin</h1><form action={logout}><button className={button}>Sair</button></form></header>
+    <section className={`${card} space-y-4`}><h2 className="text-2xl font-bold">Temporadas</h2><p>Uma nova temporada começa vazia e arquiva a atual com suas categorias, indicações e votos.</p><ul className="space-y-2">{seasons.rows.map(s => <li key={s.id}><strong>{s.name}</strong> {s.active ? "(ativa)" : "(arquivada)"} — {s.categories} categorias, {s.nominees} indicações, {s.votes} votos</li>)}</ul><form action={createSeason} className="flex flex-wrap gap-2"><input className={`${input} max-w-xs`} name="name" defaultValue={String(new Date().getFullYear())} aria-label="Nome da nova temporada" required /><button className={button}>Iniciar nova temporada</button></form></section>
+    <section className={`${card} space-y-4`}><h2 className="text-2xl font-bold">Nova categoria</h2><form action={addCategory} className="grid gap-3 sm:grid-cols-2"><input className={input} name="name" placeholder="Nome" minLength={3} required /><input className={input} name="emoji" placeholder="Emoji" /><input className={input} name="description" placeholder="Descrição" /><button className={button}>Criar categoria</button></form></section>
+    <section className="space-y-4"><h2 className="text-2xl font-bold">Categorias da temporada ativa</h2>{db.categories.length === 0 && <p>Nenhuma categoria ainda.</p>}{db.categories.map(c => <article key={c.id} className={`${card} space-y-4`}><form action={updateCategory} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="id" value={c.id}/><label>Nome<input className={input} name="name" defaultValue={c.name} minLength={3} required /></label><label>Emoji<input className={input} name="emoji" defaultValue={c.emoji}/></label><label className="sm:col-span-2">Descrição<input className={input} name="description" defaultValue={c.description}/></label><button className={button}>Salvar categoria</button></form><details><summary className="cursor-pointer text-red-700">Excluir categoria e todas as indicações</summary><form action={deleteCategory} className="mt-2"><input type="hidden" name="id" value={c.id}/><button className={button}>Confirmar exclusão</button></form></details><h3 className="font-bold">Indicações</h3>{db.nominees.filter(n => n.categoryId === c.id).map(n => <div key={n.id} className="border-t border-ink/10 pt-4"><form action={updateNominee} className="grid gap-2 sm:grid-cols-2"><input type="hidden" name="id" value={n.id}/><label>Indicação<input className={input} name="title" defaultValue={n.title} required minLength={2}/></label><label>Autor<input className={input} name="author" defaultValue={n.author}/></label><p>{n.votes} votos</p><button className={button}>Salvar indicação</button></form><details className="mt-2"><summary className="cursor-pointer text-red-700">Excluir indicação</summary><form action={deleteNominee}><input type="hidden" name="id" value={n.id}/><button className={button}>Confirmar exclusão</button></form></details></div>)}</article>)}</section>
+  </main>;
+}

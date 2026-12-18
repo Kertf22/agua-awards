@@ -6,7 +6,7 @@ export const instant = false;
 export default function NovaCategoriaPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
-      <section className="reveal relative overflow-hidden rounded-[32px] bg-abyss text-foam">
+      <section className="relative overflow-hidden rounded-lg border border-abyss bg-abyss text-foam">
         <div aria-hidden className="hero-water absolute inset-0" />
         <Droplet
           aria-hidden
@@ -20,7 +20,7 @@ export default function NovaCategoriaPage() {
       </section>
 
       <div className="mt-8 ">
-        <section className="rounded-[28px] border border-ink/10 bg-card p-6 sm:p-8">
+        <section className="rounded-lg border border-ink/15 bg-card p-6 sm:p-8">
           <CreateCategoryForm />
         </section>
 

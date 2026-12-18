@@ -6,28 +6,28 @@
  * A gota é o fio condutor: logo, herói, ranking e estado de voto.
  */
 :root {
-  --background: #f4f0e7;
-  --foreground: #181a16;
+  --background: #f7f4ed;
+  --foreground: #242820;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-foam: #f4f0e7;
-  --color-card: #ffffff;
-  --color-abyss: #e52b23;
-  --color-deep: #c91f1a;
-  --color-lagoon: #a91814;
-  --color-ink: #181a16;
-  --color-faded: #67675f;
-  --color-water: #087a3e;
-  --color-water-dark: #076332;
+  --color-foam: #f7f4ed;
+  --color-card: #fffdf8;
+  --color-abyss: #b92d26;
+  --color-deep: #9d241f;
+  --color-lagoon: #81201c;
+  --color-ink: #242820;
+  --color-faded: #6b7067;
+  --color-water: #367459;
+  --color-water-dark: #285c46;
   --color-aqua: #fff8e9;
-  --color-coral: #e52b23;
-  --color-coral-ink: #a51d18;
+  --color-coral: #b92d26;
+  --color-coral-ink: #922c25;
   --font-sans: var(--font-instrument);
-  --font-display: var(--font-unbounded);
-  --font-mono: var(--font-jetbrains);
+  --font-display: var(--font-instrument);
+  --font-mono: var(--font-instrument);
 }
 
 body {
@@ -43,22 +43,7 @@ body {
 
 /* Fundo do painel de água profunda: luzes subaquáticas, sem imagem externa */
 .hero-water {
-  background: #e52b23;
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.reveal {
-  animation: rise-in 0.55s ease both;
+  background: #b92d26;
 }
 
 @keyframes float {
@@ -91,7 +76,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal,
   .float,
   .ripple {
     animation: none;
@@ -100,3 +84,20 @@ body {
     opacity: 0.25;
   }
 }
+
+/* Tipografia uniforme e detalhes mais contidos para deixar o conteúdo em foco. */
+.font-display { letter-spacing: -0.035em; }
+.font-mono { letter-spacing: 0.08em; }
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--color-water);
+  outline-offset: 3px;
+}
+
+.orbit-scene { width: min(100%, 340px); height: 340px; }
+.orbit-path { position: absolute; width: 70%; height: 70%; border: 1px solid rgb(247 244 237 / 0.25); border-radius: 50%; }
+.orbit-position { position: absolute; left: 50%; top: 50%; animation: orbit 30s linear infinite; }
+.orbit-card { display: flex; align-items: center; gap: 8px; width: 140px; padding: 8px 10px; border: 1px solid rgb(247 244 237 / 0.3); border-radius: 999px; background: var(--color-deep); box-shadow: 0 4px 16px rgb(80 10 10 / 0.16); animation: orbit-counter 30s linear infinite; animation-delay: inherit; }
+.orbit-position:hover, .orbit-position:focus-within, .orbit-position:hover .orbit-card, .orbit-position:focus-within .orbit-card { animation-play-state: paused; }
+@keyframes orbit { from { transform: rotate(0deg) translateX(115px); } to { transform: rotate(360deg) translateX(115px); } }
+@keyframes orbit-counter { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .orbit-position, .orbit-card { animation-duration: 120s; } }

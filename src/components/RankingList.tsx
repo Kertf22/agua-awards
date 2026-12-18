@@ -24,7 +24,7 @@ export function RankingList({
 
   if (nominees.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-water/35 px-5 py-8 text-center text-sm text-faded">
+      <p className="rounded-lg border border-ink/15 px-5 py-8 text-center text-sm text-faded">
         Nenhuma indicação por aqui ainda.{" "}
         <Link
           href={emptyAction.href}
@@ -59,7 +59,7 @@ export function RankingList({
               <img
                 src={nominee.imageUrl}
                 alt=""
-                className="size-12 shrink-0 rounded-2xl border border-ink/5 object-cover"
+                className="size-12 shrink-0 rounded-lg border border-ink/10 object-cover"
                 loading="lazy"
               />
             ) : null}

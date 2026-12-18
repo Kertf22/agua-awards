@@ -22,10 +22,10 @@ export function NomineeCard({
 
   return (
     <article
-      className={`reveal group overflow-hidden rounded-[28px] border bg-card transition duration-300 ${
+      className={`group overflow-hidden rounded-lg border bg-card transition duration-300 ${
         voted
-          ? "border-coral/60 shadow-[0_0_0_3px_rgba(255,90,60,0.12)]"
-          : "border-ink/10 hover:border-water/50 hover:shadow-[0_18px_40px_-28px_rgba(3,33,43,0.5)]"
+          ? "border-coral/60"
+          : "border-ink/15 hover:border-ink/30"
       }`}
     >
       <div className={`relative overflow-hidden bg-foam ${nominee.imageUrl ? "aspect-square" : "h-20"}`}>
@@ -50,7 +50,7 @@ export function NomineeCard({
           </span>
         ) : null}
         {voted ? (
-          <span className="absolute bottom-3 right-3 flex -rotate-2 items-center gap-1.5 rounded-full bg-coral px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-lg">
+          <span className="absolute bottom-3 right-3 flex -rotate-2 items-center gap-1.5 rounded-full bg-coral px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
             <Droplet className="size-3.5 text-white" />
             Seu voto
           </span>
@@ -82,7 +82,7 @@ export function NomineeCard({
               className={`h-full rounded-full transition-[width] duration-500 ${
                 voted
                   ? "bg-coral"
-                  : "bg-gradient-to-r from-water to-aqua"
+                  : "bg-water"
               }`}
               style={{ width: `${pct}%` }}
             />

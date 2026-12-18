@@ -16,7 +16,7 @@ export default async function RankingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
-      <section className="reveal relative overflow-hidden rounded-[32px] bg-abyss text-foam">
+      <section className="relative overflow-hidden rounded-lg border border-abyss bg-abyss text-foam">
         <div aria-hidden className="hero-water absolute inset-0" />
         <Droplet
           aria-hidden
@@ -34,7 +34,7 @@ export default async function RankingPage() {
         </div>
       </section>
 
-      <div className="mt-8 rounded-[28px] border border-ink/10 bg-card p-5 sm:p-7">
+      <div className="mt-8 rounded-lg border border-ink/15 bg-card p-5 sm:p-7">
         <RankingList
           nominees={overall}
           categoriesById={categoriesById}
@@ -62,7 +62,7 @@ export default async function RankingPage() {
             return (
               <article
                 key={category.id}
-                className="rounded-[28px] border border-ink/10 bg-card p-5 sm:p-6"
+                className="rounded-lg border border-ink/15 bg-card p-5 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight">

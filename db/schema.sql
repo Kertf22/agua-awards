@@ -1,17 +1,25 @@
--- Água Awards — schema no Neon Postgres
--- Aplicado automaticamente na primeira leitura se as tabelas não existirem
--- (ver ensureDatabase() em src/lib/db.ts). O seed entra só nessa criação;
--- esvaziar as tabelas depois disso mantém o banco vazio.
--- Este arquivo é a referência.
+-- Água Awards — schema no Neon Postgres.
+-- A migração inicial de dados existentes está em scripts/start-season.mjs.
+
+CREATE TABLE IF NOT EXISTS seasons (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_idx ON seasons (active) WHERE active;
 
 CREATE TABLE IF NOT EXISTS categories (
   id          TEXT PRIMARY KEY,
-  slug        TEXT NOT NULL UNIQUE,
+  season_id   TEXT NOT NULL REFERENCES seasons(id),
+  slug        TEXT NOT NULL,
   name        TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   emoji       TEXT NOT NULL DEFAULT '🏆',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS categories_season_slug_idx ON categories (season_id, slug);
 
 CREATE TABLE IF NOT EXISTS nominees (
   id          TEXT PRIMARY KEY,

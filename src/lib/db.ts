@@ -5,16 +5,8 @@ import type {
   Nominee,
   NomineeKind,
 } from "./types";
-import { seedDatabase } from "./seed";
 
-/**
- * Banco: Neon Postgres via DATABASE_URL (pooler).
- * Schema é aplicado na primeira leitura (CREATE TABLE IF NOT EXISTS).
- * O seed entra só quando as tabelas são criadas pela primeira vez —
- * apagar todas as linhas depois disso mantém o banco vazio.
- * Para recriar o seed: DROP TABLE categories, nominees.
- * Ver db/schema.sql.
- */
+/** Banco Neon Postgres. Categorias e indicações são limitadas à temporada ativa. */
 
 type CategoryRow = {
   id: string;
@@ -58,14 +50,23 @@ export function getPool(): Pool {
 }
 
 const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS seasons (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_idx ON seasons (active) WHERE active;
 CREATE TABLE IF NOT EXISTS categories (
   id          TEXT PRIMARY KEY,
-  slug        TEXT NOT NULL UNIQUE,
+  season_id   TEXT NOT NULL REFERENCES seasons(id),
+  slug        TEXT NOT NULL,
   name        TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   emoji       TEXT NOT NULL DEFAULT '🏆',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS categories_season_slug_idx ON categories (season_id, slug);
 CREATE TABLE IF NOT EXISTS nominees (
   id          TEXT PRIMARY KEY,
   category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
@@ -84,8 +85,7 @@ export function ensureDatabase(): Promise<void> {
   if (!globalForPool.__aguaAwardsReady) {
     globalForPool.__aguaAwardsReady = (async () => {
       const pool = getPool();
-      // Seed só na criação das tabelas: banco vazio de propósito
-      // (ex.: após TRUNCATE) continua vazio, não ressuscita o seed.
+      // Um banco novo começa com uma temporada vazia.
       const { rows: existing } = await pool.query<{ table_name: string }>(
         `SELECT table_name FROM information_schema.tables
          WHERE table_schema = 'public'
@@ -94,41 +94,9 @@ export function ensureDatabase(): Promise<void> {
       const tablesExisted = existing.length > 0;
       await pool.query(SCHEMA_SQL);
       if (tablesExisted) return;
+      await pool.query(`INSERT INTO seasons (id, name, active) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, ["initial", String(new Date().getFullYear())]);
 
-      const seed = seedDatabase();
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        for (const c of seed.categories) {
-          await client.query(
-            `INSERT INTO categories (id, slug, name, description, emoji, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
-            [c.id, c.slug, c.name, c.description, c.emoji, c.createdAt],
-          );
-        }
-        for (const n of seed.nominees) {
-          await client.query(
-            `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
-            [
-              n.id,
-              n.categoryId,
-              n.title,
-              n.author,
-              n.imageUrl,
-              n.kind,
-              n.votes,
-              n.createdAt,
-            ],
-          );
-        }
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+
     })().catch((error) => {
       // permite tentar de novo na próxima leitura se a conexão falhar
       globalForPool.__aguaAwardsReady = undefined;
@@ -167,10 +135,10 @@ export async function readDatabase(): Promise<Database> {
   const pool = getPool();
   const [categories, nominees] = await Promise.all([
     pool.query<CategoryRow>(
-      "SELECT * FROM categories ORDER BY created_at ASC, slug ASC",
+      "SELECT * FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active) ORDER BY created_at ASC, slug ASC",
     ),
     pool.query<NomineeRow>(
-      "SELECT * FROM nominees ORDER BY created_at ASC, title ASC",
+      "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) ORDER BY created_at ASC, title ASC",
     ),
   ]);
   return {
@@ -182,7 +150,7 @@ export async function readDatabase(): Promise<Database> {
 export async function getNomineeById(id: string): Promise<Nominee | null> {
   await ensureDatabase();
   const { rows } = await getPool().query<NomineeRow>(
-    "SELECT * FROM nominees WHERE id = $1",
+    "SELECT * FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active))",
     [id],
   );
   return rows[0] ? toNominee(rows[0]) : null;
@@ -191,7 +159,7 @@ export async function getNomineeById(id: string): Promise<Nominee | null> {
 export async function getCategoryById(id: string): Promise<Category | null> {
   await ensureDatabase();
   const { rows } = await getPool().query<CategoryRow>(
-    "SELECT * FROM categories WHERE id = $1",
+    "SELECT * FROM categories WHERE id = $1 AND season_id = (SELECT id FROM seasons WHERE active)",
     [id],
   );
   return rows[0] ? toCategory(rows[0]) : null;
@@ -200,7 +168,7 @@ export async function getCategoryById(id: string): Promise<Category | null> {
 export async function listCategorySlugs(): Promise<string[]> {
   await ensureDatabase();
   const { rows } = await getPool().query<{ slug: string }>(
-    "SELECT slug FROM categories",
+    "SELECT slug FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)",
   );
   return rows.map((r) => r.slug);
 }
@@ -208,8 +176,8 @@ export async function listCategorySlugs(): Promise<string[]> {
 export async function insertCategory(category: Category): Promise<void> {
   await ensureDatabase();
   await getPool().query(
-    `INSERT INTO categories (id, slug, name, description, emoji, created_at)
-     VALUES ($1,$2,$3,$4,$5,$6)`,
+    `INSERT INTO categories (id, slug, name, description, emoji, created_at, season_id)
+     VALUES ($1,$2,$3,$4,$5,$6, (SELECT id FROM seasons WHERE active))`,
     [
       category.id,
       category.slug,
@@ -255,7 +223,7 @@ export async function applyVote({
   try {
     await client.query("BEGIN");
     const { rows } = await client.query<NomineeRow>(
-      "SELECT * FROM nominees WHERE id = $1 FOR UPDATE",
+      "SELECT * FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) FOR UPDATE",
       [nomineeId],
     );
     if (!rows[0]) {
@@ -264,8 +232,8 @@ export async function applyVote({
     }
     if (previousNomineeId && previousNomineeId !== nomineeId) {
       await client.query(
-        "UPDATE nominees SET votes = GREATEST(votes - 1, 0) WHERE id = $1",
-        [previousNomineeId],
+        "UPDATE nominees SET votes = GREATEST(votes - 1, 0) WHERE id = $1 AND category_id = $2",
+        [previousNomineeId, rows[0].category_id],
       );
     }
     await client.query(
