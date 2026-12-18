@@ -84,10 +84,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span className="font-display text-[13px] font-semibold tracking-tight">
                 Água Awards
               </span>
-              <span className="text-foam/60">— decidido gota a gota.</span>
+              
             </p>
             <p className="font-mono text-[11px] uppercase tracking-[0.18em] text-foam/50">
-              1 voto por categoria · pode trocar
+              Temporada 01
             </p>
           </div>
         </footer>

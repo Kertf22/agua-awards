@@ -26,7 +26,7 @@ export default async function HomePage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
       {/* Herói — painel de água profunda */}
-      <section className="reveal relative overflow-hidden rounded-[32px] bg-abyss text-foam">
+      <section className="reveal relative overflow-hidden rounded-[4px] bg-abyss text-foam">
         <div aria-hidden className="hero-water absolute inset-0" />
 
         {/* ondas na base do painel */}
@@ -51,10 +51,6 @@ export default async function HomePage() {
             <h1 className="mt-5 max-w-xl font-display text-[40px] font-semibold leading-[1.04] tracking-[-0.02em] sm:text-6xl">
               Água Awards<span className="text-water">.</span>
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-relaxed text-foam/75 sm:text-lg">
-              Vote nas melhores frases, pessoas, figurinhas e muito mais. Um voto
-              por categoria — trocou de ideia, troca o voto.
-            </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3">
               <Link
@@ -133,7 +129,7 @@ export default async function HomePage() {
       <section id="categorias" className="scroll-mt-24 pt-14">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
-            Categorias <span className="text-water-dark">em votação</span>
+            Categorias
           </h2>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-faded">
@@ -161,7 +157,7 @@ export default async function HomePage() {
               <Link
                 key={category.id}
                 href={`/categorias/${category.slug}`}
-                className="group relative flex flex-col rounded-[28px] border border-ink/10 bg-card p-6 transition duration-300 hover:-translate-y-1 hover:border-water/60 hover:shadow-[0_24px_50px_-30px_rgba(3,33,43,0.55)]"
+                className="group relative flex flex-col rounded-[4px] border border-ink/20 bg-card p-6 transition duration-300 hover:-translate-y-1 hover:border-water/60 hover:shadow-[0_24px_50px_-30px_rgba(3,33,43,0.55)]"
               >
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 font-mono text-xs font-medium tracking-[0.18em] text-faded">
@@ -179,11 +175,9 @@ export default async function HomePage() {
                 <h3 className="mt-4 font-display text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
                   {category.name}
                 </h3>
-                <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-faded">
-                  {category.description}
-                </p>
 
-                <div className="mt-5 rounded-2xl bg-foam p-3">
+
+                <div className="mt-5 rounded-sm bg-foam p-3">
                   {leader ? (
                     <div className="flex items-center gap-3">
                       {leader.imageUrl ? (
@@ -243,10 +237,6 @@ export default async function HomePage() {
             <Droplet className="mx-auto size-8 text-water" />
             <p className="mt-3 font-display text-lg font-semibold">
               Nenhuma categoria por aqui ainda.
-            </p>
-            <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-faded">
-              Comece criando a primeira categoria. Depois é só enviar as
-              indicações pra ela.
             </p>
             <Link
               href="/categorias/nova"

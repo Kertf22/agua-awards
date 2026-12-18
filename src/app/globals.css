@@ -6,25 +6,25 @@
  * A gota é o fio condutor: logo, herói, ranking e estado de voto.
  */
 :root {
-  --background: #eef8f6;
-  --foreground: #06262f;
+  --background: #f4f0e7;
+  --foreground: #181a16;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-foam: #eef8f6;
+  --color-foam: #f4f0e7;
   --color-card: #ffffff;
-  --color-abyss: #03212b;
-  --color-deep: #063543;
-  --color-lagoon: #0a4f61;
-  --color-ink: #06262f;
-  --color-faded: #54717a;
-  --color-water: #12b5c9;
-  --color-water-dark: #0a7d8e;
-  --color-aqua: #6fe9dc;
-  --color-coral: #ff5a3c;
-  --color-coral-ink: #b82c12;
+  --color-abyss: #e52b23;
+  --color-deep: #c91f1a;
+  --color-lagoon: #a91814;
+  --color-ink: #181a16;
+  --color-faded: #67675f;
+  --color-water: #087a3e;
+  --color-water-dark: #076332;
+  --color-aqua: #fff8e9;
+  --color-coral: #e52b23;
+  --color-coral-ink: #a51d18;
   --font-sans: var(--font-instrument);
   --font-display: var(--font-unbounded);
   --font-mono: var(--font-jetbrains);
@@ -43,10 +43,7 @@ body {
 
 /* Fundo do painel de água profunda: luzes subaquáticas, sem imagem externa */
 .hero-water {
-  background:
-    radial-gradient(55% 75% at 82% 18%, rgba(111, 233, 220, 0.26), transparent 62%),
-    radial-gradient(50% 65% at 8% 96%, rgba(18, 181, 201, 0.34), transparent 68%),
-    linear-gradient(155deg, #03212b 0%, #063543 52%, #0a4f61 100%);
+  background: #e52b23;
 }
 
 @keyframes rise-in {

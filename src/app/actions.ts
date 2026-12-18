@@ -123,7 +123,7 @@ export async function voteForNominee(
 export async function createNominee(formData: FormData): Promise<ActionResult> {
   const title = text(formData, "title");
   const author = text(formData, "author") || "Anônimo";
-  let imageUrl = text(formData, "imageUrl");
+  let imageUrl = "";
   const categoryId = text(formData, "categoryId");
 
   if (title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
@@ -133,7 +133,6 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
-  // O arquivo tem prioridade sobre a URL.
   const uploadedStickerFile = formData.get("stickerFile");
   if (uploadedStickerFile instanceof File && uploadedStickerFile.size > 0) {
     const uploadResult = await nomineeImageDataUrlFromUpload(uploadedStickerFile);
@@ -141,18 +140,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
       return { ok: false, message: uploadResult.errorMessage };
     }
     imageUrl = uploadResult.imageDataUrl;
-  } else if (imageUrl) {
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(imageUrl);
-      if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error();
-    } catch {
-      return {
-        ok: false,
-        message:
-          "Use uma URL de imagem que comece com http:// ou https://.",
-      };
-    }
+
   }
 
   await insertNominee({
@@ -168,7 +156,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   revalidatePath("/", "layout");
   return {
     ok: true,
-    message: `“${title}” entrou em ${category.name}. Agora é só pedir votos!`,
+    message: `“${title}” entrou em ${category.name}.`,
     slug: category.slug,
   };
 }

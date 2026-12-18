@@ -23,17 +23,12 @@ export default async function RankingPage() {
           className="pointer-events-none absolute -right-8 -top-8 size-56 rotate-12 text-aqua/10 sm:size-72"
         />
         <div className="relative px-6 py-10 sm:px-10 sm:py-12">
-          <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-aqua">
-            <Droplet className="size-3.5" />
-            Classificação geral
-          </p>
-          <h1 className="mt-4 font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
+          <h1 className="font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
             Ranking geral
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
-            Todas as indicações, todas as categorias, ordenadas por votos.{" "}
             <span className="font-mono text-sm text-aqua">
-              {totalVotes} votos no total.
+              {totalVotes} {totalVotes === 1 ? "voto" : "votos"}
             </span>
           </p>
         </div>

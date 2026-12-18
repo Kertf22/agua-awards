@@ -36,9 +36,6 @@ export function SubmitNomineeForm({
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<string | null>(null);
   const [resultHref, setResultHref] = useState<string | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [previewError, setPreviewError] = useState(false);
-  const isGif = imageUrl.toLowerCase().split("?")[0].endsWith(".gif");
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -50,8 +47,6 @@ export function SubmitNomineeForm({
       setResultHref(res.ok && res.slug ? `/categorias/${res.slug}` : null);
       if (res.ok) {
         form.reset();
-        setImageUrl("");
-        setPreviewError(false);
         router.refresh();
       }
     });
@@ -87,55 +82,8 @@ export function SubmitNomineeForm({
       <div>
         <label htmlFor="stickerFile" className={labelClass}>Imagem ou GIF (opcional)</label>
         <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} />
-        <p className="mt-1.5 text-xs text-faded">Até 4 MB. Selecione um arquivo ou informe uma URL abaixo.</p>
+        <p className="mt-1.5 text-xs text-faded">Até 4 MB.</p>
       </div>
-      <div>
-        <label htmlFor="imageUrl" className={labelClass}>
-          URL da imagem ou GIF (opcional)
-        </label>
-        <input
-          id="imageUrl"
-          name="imageUrl"
-          type="url"
-          placeholder="https://…/minha-figurinha.gif"
-          className={inputClass}
-          value={imageUrl}
-          onChange={(e) => {
-            setImageUrl(e.target.value);
-            setPreviewError(false);
-          }}
-        />
-        <p className="mt-1.5 text-xs leading-relaxed text-faded">
-          Imagem (.png, .jpg, .webp, .svg…) ou GIF (.gif). Cole o link direto
-          do arquivo.
-        </p>
-      </div>
-
-      {imageUrl ? (
-        <div className="flex items-center gap-4 rounded-2xl border border-ink/10 bg-foam/70 p-3">
-          {previewError ? (
-            <span className="grid size-20 shrink-0 place-items-center rounded-xl bg-white font-mono text-[10px] uppercase tracking-wide text-faded">
-              sem prévia
-            </span>
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={imageUrl}
-              alt="Prévia da imagem"
-              className="size-20 shrink-0 rounded-xl border border-ink/5 object-cover"
-              onError={() => setPreviewError(true)}
-            />
-          )}
-          <p className="text-sm text-faded">
-            Tipo detectado:{" "}
-            <strong className="font-semibold text-water-dark">
-              {isGif ? "GIF" : "Imagem"}
-            </strong>
-            {previewError ? " — confira se a URL é direta." : ""}
-          </p>
-        </div>
-      ) : null}
-
       <div>
         <label htmlFor="categoryId" className={labelClass}>
           Categoria *

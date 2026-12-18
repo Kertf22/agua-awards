@@ -22,7 +22,7 @@ Abra http://localhost:3000
   - Por categoria: na lateral da página da categoria, ordenado por votos.
   - Geral: `/ranking` — todas as indicações + pódio (top 3) de cada categoria.
 - **Enviar indicação** — `/enviar`: informe um nome ou uma frase. Se quiser incluir uma imagem, envie o **arquivo** (`.webp` do
-  WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing ou cola a URL direta da imagem. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
+  WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
 - **Criar categoria** — página própria em `/categorias/nova` (o `/enviar` é só
   para indicações; ao criar, a categoria nova já abre com o link para enviar a
   primeira indicação com ela pré-selecionada via `/enviar?categoria=slug`).

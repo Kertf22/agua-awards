@@ -138,9 +138,6 @@ export default async function CategoryPage({
                 <Droplet className="size-5 text-water" />
                 Ranking ao vivo
               </h2>
-              <p className="mb-4 mt-1 text-sm text-faded">
-                Por votos, atualizado a cada voto.
-              </p>
               <RankingList nominees={ranked} votedNomineeId={myVoteId} />
             </div>
           </aside>
