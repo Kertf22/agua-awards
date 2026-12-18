@@ -10,7 +10,7 @@ export function NomineeCard({
   totalVotesInCategory,
 }: {
   nominee: Nominee;
-  rank: number;
+  rank?: number;
   voted: boolean;
   hasVotedElsewhere: boolean;
   totalVotesInCategory: number;
@@ -38,12 +38,12 @@ export function NomineeCard({
             loading="lazy"
           />
         ) : null}
-        <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-abyss/85 px-2.5 py-1 font-mono text-xs font-medium text-foam backdrop-blur-sm">
+        {rank !== undefined && <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-abyss/85 px-2.5 py-1 font-mono text-xs font-medium text-foam backdrop-blur-sm">
           <Droplet
             className={`size-3.5 ${rank === 1 ? "text-coral" : "text-aqua"}`}
           />
           {String(rank).padStart(2, "0")}º
-        </span>
+        </span>}
         {nominee.imageUrl ? (
           <span className="absolute right-3 top-3 rounded-full bg-foam/90 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-sm">
             {nominee.kind === "gif" ? "GIF" : "Imagem"}
@@ -65,7 +65,7 @@ export function NomineeCard({
           <p className="mt-1 text-sm text-faded">por {nominee.author}</p>
         </div>
 
-        <div>
+        {rank !== undefined && <div>
           <div className="flex items-baseline justify-between">
             <span className="font-mono text-sm font-semibold tabular-nums">
               {nominee.votes}{" "}
@@ -87,7 +87,7 @@ export function NomineeCard({
               style={{ width: `${pct}%` }}
             />
           </div>
-        </div>
+        </div>}
 
         <VoteButton
           nomineeId={nominee.id}

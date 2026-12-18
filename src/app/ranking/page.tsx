@@ -8,6 +8,19 @@ export const instant = false;
 
 export default async function RankingPage() {
   const db = await readDatabase();
+  if (!db.resultsVisible) {
+    const date = db.resultsAt?.toLocaleString("pt-BR", {
+      timeZone: "America/Maceio",
+      dateStyle: "short",
+      timeStyle: "short",
+    });
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-12">
+        <h1 className="font-display text-4xl font-semibold">Resultados em sigilo</h1>
+        <p className="mt-4">{date ? `Divulgação em ${date} (horário de Maceió).` : "Divulgação ainda sem data definida."}</p>
+      </div>
+    );
+  }
   const votes = await readVoteMap();
   const votedIds = new Set(Object.values(votes));
   const categoriesById = new Map(db.categories.map((c) => [c.id, c]));

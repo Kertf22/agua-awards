@@ -16,16 +16,34 @@ export async function login(data: FormData) {
   redirect("/admin");
 }
 export async function logout() { await endAdminSession(); redirect("/admin"); }
+function resultsDate(data: FormData) {
+  const value = field(data, "resultsAt");
+  const date = new Date(`${value}:00-03:00`);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) || !Number.isFinite(date.getTime()) ||
+      new Date(date.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 16) !== value) {
+    throw new Error("Informe uma data e hora válidas para a divulgação.");
+  }
+  return date;
+}
+
+export async function updateSeasonResults(data: FormData) {
+  await requireAdmin();
+  await ensureDatabase();
+  await getPool().query("UPDATE seasons SET results_at = $1 WHERE id = $2", [resultsDate(data), field(data, "id")]);
+  refresh();
+}
+
 export async function createSeason(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const name = field(data, "name").slice(0, 80);
   if (!name) throw new Error("Informe o nome da temporada.");
+  const resultsAt = resultsDate(data);
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(7345201)");
     await client.query("UPDATE seasons SET active = false WHERE active");
-    await client.query("INSERT INTO seasons (id, name, active) VALUES ($1, $2, true)", [randomUUID(), name]);
+    await client.query("INSERT INTO seasons (id, name, active, results_at) VALUES ($1, $2, true, $3)", [randomUUID(), name, resultsAt]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
   refresh();

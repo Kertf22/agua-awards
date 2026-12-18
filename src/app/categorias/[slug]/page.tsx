@@ -21,7 +21,7 @@ export default async function CategoryPage({
   const myVoteId = votes[category.id] ?? null;
 
   const inCategory = db.nominees.filter((n) => n.categoryId === category.id);
-  const ranked = rankNominees(inCategory);
+  const ranked = db.resultsVisible ? rankNominees(inCategory) : inCategory;
   const totalVotes = inCategory.reduce((sum, n) => sum + n.votes, 0);
   const myVoteNominee = myVoteId
     ? inCategory.find((n) => n.id === myVoteId)
@@ -62,12 +62,12 @@ export default async function CategoryPage({
               </span>{" "}
               indicações
             </p>
-            <p className="font-mono text-xs text-foam/70">
+            {db.resultsVisible && <p className="font-mono text-xs text-foam/70">
               <span className="font-display text-lg font-semibold text-foam">
                 {totalVotes}
               </span>{" "}
               votos
-            </p>
+            </p>}
             {myVoteNominee ? (
               <p className="flex flex-wrap items-center gap-2 text-sm text-foam/75">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-coral px-3 py-1 text-xs font-bold text-white">
@@ -104,14 +104,14 @@ export default async function CategoryPage({
           </Link>
         </div>
       ) : (
-        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_340px]">
+        <div className={`mt-10 grid gap-10 ${db.resultsVisible ? "lg:grid-cols-[1fr_340px]" : ""}`}>
           <section aria-label="Indicações em votação">
             <div className="grid gap-5 sm:grid-cols-2">
               {ranked.map((nominee, i) => (
                 <NomineeCard
                   key={nominee.id}
                   nominee={nominee}
-                  rank={i + 1}
+                  rank={db.resultsVisible ? i + 1 : undefined}
                   voted={myVoteId === nominee.id}
                   hasVotedElsewhere={Boolean(myVoteId && myVoteId !== nominee.id)}
                   totalVotesInCategory={totalVotes}
@@ -129,7 +129,7 @@ export default async function CategoryPage({
             </p>
           </section>
 
-          <aside
+          {db.resultsVisible && <aside
             aria-label={`Ranking de ${category.name}`}
             className="lg:sticky lg:top-24 lg:self-start"
           >
@@ -140,7 +140,7 @@ export default async function CategoryPage({
               </h2>
               <RankingList nominees={ranked} votedNomineeId={myVoteId} />
             </div>
-          </aside>
+          </aside>}
         </div>
       )}
     </div>

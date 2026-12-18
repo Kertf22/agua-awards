@@ -20,7 +20,7 @@ export default async function HomePage() {
   const stats = [
     { label: "Categorias", value: db.categories.length },
     { label: "Indicações", value: totalNominees },
-    { label: "Votos", value: totalVotes },
+    ...(db.resultsVisible ? [{ label: "Votos", value: totalVotes }] : []),
   ];
 
   return (
@@ -58,7 +58,7 @@ export default async function HomePage() {
             <div aria-hidden className="orbit-path" />
             <Droplet className="relative size-28 text-aqua sm:size-36" />
             {db.categories.map((category, index) => {
-              const leader = rankNominees(db.nominees.filter((n) => n.categoryId === category.id))[0];
+              const leader = db.resultsVisible ? rankNominees(db.nominees.filter((n) => n.categoryId === category.id))[0] : undefined;
               return (
                 <div
                   key={category.id}
@@ -69,7 +69,7 @@ export default async function HomePage() {
                     <span aria-hidden className="text-lg">{category.emoji || "✦"}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-[10px] font-semibold uppercase tracking-wide text-foam/70">{category.name}</span>
-                      <span className="block truncate text-xs font-semibold text-foam">{leader ? leader.title : "Ainda sem indicações"}</span>
+                      <span className="block truncate text-xs font-semibold text-foam">{db.resultsVisible ? (leader?.title ?? "Ainda sem indicações") : "Resultados em sigilo"}</span>
                     </span>
                   </Link>
                 </div>
@@ -100,7 +100,7 @@ export default async function HomePage() {
             const inCategory = db.nominees.filter(
               (n) => n.categoryId === category.id,
             );
-            const leader = rankNominees(inCategory)[0];
+            const leader = db.resultsVisible ? rankNominees(inCategory)[0] : undefined;
             const categoryVotes = inCategory.reduce((s, n) => s + n.votes, 0);
             const voted = Boolean(votes[category.id]);
 
@@ -150,16 +150,16 @@ export default async function HomePage() {
                       </div>
                       <Droplet className="size-4 shrink-0 text-water/60" />
                     </div>
-                  ) : (
+                  ) : inCategory.length === 0 ? (
                     <p className="py-2 text-center text-sm text-faded">
                       Ainda sem indicações — envie a primeira.
                     </p>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className="mt-5 flex items-center justify-between gap-3 text-xs">
                   <span className="font-mono text-faded">
-                    {inCategory.length} indicações · {categoryVotes} votos
+                    {inCategory.length} indicações{db.resultsVisible && ` · ${categoryVotes} votos`}
                   </span>
                   {voted ? (
                     <span className="flex items-center gap-1.5 font-semibold text-coral-ink">

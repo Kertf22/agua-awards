@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS seasons (
   active BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE seasons ADD COLUMN IF NOT EXISTS results_at TIMESTAMPTZ DEFAULT '2026-12-31T22:30:00-03:00';
+ALTER TABLE seasons ALTER COLUMN results_at DROP DEFAULT;
 CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_idx ON seasons (active) WHERE active;
 CREATE TABLE IF NOT EXISTS categories (
   id          TEXT PRIMARY KEY,
@@ -105,7 +107,7 @@ export function ensureDatabase(): Promise<void> {
       const tablesExisted = existing.length > 0;
       await pool.query(SCHEMA_SQL);
       if (tablesExisted) return;
-      await pool.query(`INSERT INTO seasons (id, name, active) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, ["initial", String(new Date().getFullYear())]);
+      await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ($1, $2, true, '2026-12-31T22:30:00-03:00') ON CONFLICT DO NOTHING`, ["initial", String(new Date().getFullYear())]);
 
 
     })().catch((error) => {
@@ -141,20 +143,26 @@ function toNominee(row: NomineeRow): Nominee {
   };
 }
 
-export async function readDatabase(): Promise<Database> {
+export async function readDatabase(): Promise<Database & { resultsAt: Date | null; resultsVisible: boolean }> {
   await ensureDatabase();
   const pool = getPool();
+  const { rows: [season] } = await pool.query<{ id: string; results_at: Date | null; results_visible: boolean }>(
+    "SELECT id, results_at, COALESCE(results_at <= now(), false) AS results_visible FROM seasons WHERE active",
+  );
+  const resultsVisible = season?.results_visible ?? false;
   const [categories, nominees] = await Promise.all([
     pool.query<CategoryRow>(
-      "SELECT * FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active) ORDER BY created_at ASC, slug ASC",
+      "SELECT * FROM categories WHERE season_id = $1 ORDER BY created_at ASC, slug ASC", [season?.id],
     ),
     pool.query<NomineeRow>(
-      "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) ORDER BY created_at ASC, title ASC",
+      "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = $1) ORDER BY created_at ASC, title ASC", [season?.id],
     ),
   ]);
   return {
+    resultsAt: season?.results_at ?? null,
+    resultsVisible,
     categories: categories.rows.map(toCategory),
-    nominees: nominees.rows.map(toNominee),
+    nominees: nominees.rows.map(row => toNominee(resultsVisible ? row : { ...row, votes: 0 })),
   };
 }
 
