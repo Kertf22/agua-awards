@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 
 const COOKIE = "agua-admin";
@@ -11,7 +12,9 @@ export async function isAdmin() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return false;
   const [expires, mac] = token.split(".");
-  if (!expires || !mac || !/^\d+$/.test(expires) || !/^[a-f0-9]{64}$/.test(mac) || Number(expires) < Date.now()) return false;
+  if (!expires || !mac || !/^\d+$/.test(expires) || !/^[a-f0-9]{64}$/.test(mac)) return false;
+  await io();
+  if (Number(expires) < Date.now()) return false;
   return timingSafeEqual(Buffer.from(mac, "hex"), Buffer.from(signature(expires), "hex"));
 }
 export async function requireAdmin() {
