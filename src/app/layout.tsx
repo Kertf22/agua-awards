@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Instrument_Sans } from "next/font/google";
 import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
 import { Droplet } from "@/components/Droplet";
 import "./globals.css";
 import { currentUser } from "@/lib/user";
@@ -18,15 +19,26 @@ export const metadata: Metadata = {
     "Vote em frases, pessoas, figurinhas e outras indicações do grupo.",
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const user = await currentUser();
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="pt-BR"
       className={`${body.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-foam text-ink">
-        {!user ? <main className="m-auto w-full max-w-md px-6 py-16"><h1 className="font-display text-4xl font-semibold">Bem-vindo ao Água Awards</h1><p className="mt-3 text-ink/70">Digite seu nome para entrar e participar.</p><form action={enter} className="mt-8 flex flex-col gap-4"><label htmlFor="name" className="font-semibold">Seu nome</label><input id="name" name="name" required maxLength={60} autoComplete="name" className="rounded-xl border border-ink/20 bg-white px-4 py-3" /><button className="rounded-xl bg-abyss px-4 py-3 font-semibold text-foam">Entrar</button></form></main> : <><header className="sticky top-0 z-40 border-b border-ink/10 bg-foam">
+        <Suspense fallback={<p className="m-auto p-6" role="status">Carregando…</p>}>
+          <SessionLayout>{children}</SessionLayout>
+        </Suspense>
+      </body>
+    </html>
+  );
+}
+
+async function SessionLayout({ children }: { children: ReactNode }) {
+  const user = await currentUser();
+  return (
+    <>
+      {!user ? <main className="m-auto w-full max-w-md px-6 py-16"><h1 className="font-display text-4xl font-semibold">Bem-vindo ao Água Awards</h1><p className="mt-3 text-ink/70">Digite seu nome para entrar e participar.</p><form action={enter} className="mt-8 flex flex-col gap-4"><label htmlFor="name" className="font-semibold">Seu nome</label><input id="name" name="name" required maxLength={60} autoComplete="name" className="rounded-xl border border-ink/20 bg-white px-4 py-3" /><button className="rounded-xl bg-abyss px-4 py-3 font-semibold text-foam">Entrar</button></form></main> : <><header className="sticky top-0 z-40 border-b border-ink/10 bg-foam">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-x-6 sm:px-6 sm:py-3">
             <Link href="/" className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-full bg-abyss">
@@ -78,7 +90,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             </p>
           </div>
         </footer></>}
-      </body>
-    </html>
+    </>
   );
 }
