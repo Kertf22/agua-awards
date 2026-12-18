@@ -9,8 +9,10 @@ import { seedDatabase } from "./seed";
 
 /**
  * Banco: Neon Postgres via DATABASE_URL (pooler).
- * Schema + seed são aplicados na primeira leitura (idempotente):
- * CREATE TABLE IF NOT EXISTS … e INSERT só se `categories` estiver vazia.
+ * Schema é aplicado na primeira leitura (CREATE TABLE IF NOT EXISTS).
+ * O seed entra só quando as tabelas são criadas pela primeira vez —
+ * apagar todas as linhas depois disso mantém o banco vazio.
+ * Para recriar o seed: DROP TABLE categories, nominees.
  * Ver db/schema.sql.
  */
 
@@ -82,12 +84,16 @@ export function ensureDatabase(): Promise<void> {
   if (!globalForPool.__aguaAwardsReady) {
     globalForPool.__aguaAwardsReady = (async () => {
       const pool = getPool();
-      await pool.query(SCHEMA_SQL);
-
-      const { rows } = await pool.query<{ count: string }>(
-        "SELECT COUNT(*)::text AS count FROM categories",
+      // Seed só na criação das tabelas: banco vazio de propósito
+      // (ex.: após TRUNCATE) continua vazio, não ressuscita o seed.
+      const { rows: existing } = await pool.query<{ table_name: string }>(
+        `SELECT table_name FROM information_schema.tables
+         WHERE table_schema = 'public'
+           AND table_name IN ('categories', 'nominees')`,
       );
-      if (Number(rows[0].count) > 0) return;
+      const tablesExisted = existing.length > 0;
+      await pool.query(SCHEMA_SQL);
+      if (tablesExisted) return;
 
       const seed = seedDatabase();
       const client = await pool.connect();
@@ -96,14 +102,14 @@ export function ensureDatabase(): Promise<void> {
         for (const c of seed.categories) {
           await client.query(
             `INSERT INTO categories (id, slug, name, description, emoji, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`,
+             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
             [c.id, c.slug, c.name, c.description, c.emoji, c.createdAt],
           );
         }
         for (const n of seed.nominees) {
           await client.query(
             `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (id) DO NOTHING`,
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`,
             [
               n.id,
               n.categoryId,

@@ -1,6 +1,8 @@
 -- Água Awards — schema no Neon Postgres
 -- Aplicado automaticamente na primeira leitura se as tabelas não existirem
--- (ver ensureDatabase() em src/lib/db.ts). Este arquivo é a referência.
+-- (ver ensureDatabase() em src/lib/db.ts). O seed entra só nessa criação;
+-- esvaziar as tabelas depois disso mantém o banco vazio.
+-- Este arquivo é a referência.
 
 CREATE TABLE IF NOT EXISTS categories (
   id          TEXT PRIMARY KEY,

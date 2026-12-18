@@ -34,16 +34,16 @@ para `.env.local` e preencha com a conexão do painel Neon.
 
 Na primeira leitura, `ensureDatabase()` em `src/lib/db.ts` cria as tabelas
 se não existirem (`CREATE TABLE IF NOT EXISTS`, schema de referência em
-`db/schema.sql`) e insere o seed de `src/lib/seed.ts` se `categories`
-estiver vazia. As figurinhas de exemplo são SVGs locais em
-`public/stickers/`.
+`db/schema.sql`) e insere o seed de `src/lib/seed.ts` — **só nessa criação**.
+Apagar todas as linhas depois disso mantém o banco vazio (o seed não volta).
+As figurinhas de exemplo são SVGs locais em `public/stickers/`.
 
 ```bash
 npm run db:check   # confere tabelas, contagens e líder no Neon
 ```
 
-Para recomeçar do zero no banco: apague as linhas de `categories`
-(no painel do Neon) e recarregue o app — o seed volta.
+Para trazer o seed de novo: `DROP TABLE nominees, categories;` no painel
+do Neon e recarregue o app.
 
 ```text
 src/lib/db.ts      pool pg + schema/seed + queries (voto em transação)
