@@ -48,11 +48,9 @@ export function NomineeCard({
 
       <div className="space-y-3 p-4">
         <div>
-          {!(nominee.imageUrl && ["Imagem", "GIF"].includes(nominee.title)) && (
-            <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
-              {nominee.title}
-            </h3>
-          )}
+          <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
+            {nominee.title}
+          </h3>
           <p className="mt-1 text-sm text-faded">Criado por {nominee.author}</p>
           {nominee.saidBy && <p className="text-sm text-faded">Dita por {nominee.saidBy}</p>}
         </div>
