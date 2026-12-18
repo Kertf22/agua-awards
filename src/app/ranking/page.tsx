@@ -31,7 +31,7 @@ export default async function RankingPage() {
             Ranking geral
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
-            Todas as figurinhas, todas as categorias, ordenadas por votos.{" "}
+            Todas as indicações, todas as categorias, ordenadas por votos.{" "}
             <span className="font-mono text-sm text-aqua">
               {totalVotes} votos no total.
             </span>

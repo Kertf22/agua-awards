@@ -27,13 +27,13 @@ export default async function EnviarPage({
         <div className="relative px-6 py-10 sm:px-10 sm:py-12">
           <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-aqua">
             <Droplet className="size-3.5" />
-            Participe · Figurinhas
+            Participe · Indicações
           </p>
           <h1 className="mt-4 font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-            Enviar figurinha
+            Enviar indicação
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
-            Mande seu GIF ou imagem, escolha a categoria e torça pelos votos.
+            Indique uma frase, pessoa, figurinha ou qualquer outra coisa e escolha a categoria.
             Sem login — nesta temporada, a única regra é o bom gosto (ou a
             falta dele).
           </p>
@@ -45,10 +45,10 @@ export default async function EnviarPage({
           <section className="rounded-[28px] border border-ink/10 bg-card p-6 sm:p-8">
             <h2 className="flex items-center gap-2.5 font-display text-xl font-semibold tracking-tight">
               <Droplet className="size-5 text-water" />
-              Nova figurinha
+              Nova indicação
             </h2>
             <p className="mb-6 mt-1.5 text-sm leading-relaxed text-faded">
-              Imagem ou GIF por URL direta, dentro de uma categoria já criada.
+              Preencha o nome ou a frase e adicione uma imagem ou GIF se quiser.
             </p>
             <SubmitNomineeForm
               categories={db.categories}
@@ -63,7 +63,7 @@ export default async function EnviarPage({
                 Categoria
               </p>
               <p className="mt-3 text-sm leading-relaxed text-faded">
-                Toda figurinha disputa dentro de uma categoria. Se a ideal
+                Toda indicação disputa dentro de uma categoria. Se a ideal
                 ainda não existe, crie primeiro — depois é só voltar aqui.
               </p>
               <Link
@@ -82,8 +82,8 @@ export default async function EnviarPage({
             Primeiro, crie uma categoria
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-faded">
-            Toda figurinha entra em uma categoria. Crie a primeira e volte aqui
-            pra enviar as concorrentes.
+            Toda indicação entra em uma categoria. Crie a primeira e volte aqui
+            pra enviar as indicações.
           </p>
           <Link
             href="/categorias/nova"

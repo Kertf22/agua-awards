@@ -37,7 +37,6 @@ export function SubmitNomineeForm({
   const [result, setResult] = useState<string | null>(null);
   const [resultHref, setResultHref] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
-  const [hasFile, setHasFile] = useState(false);
   const [previewError, setPreviewError] = useState(false);
   const isGif = imageUrl.toLowerCase().split("?")[0].endsWith(".gif");
 
@@ -52,7 +51,6 @@ export function SubmitNomineeForm({
       if (res.ok) {
         form.reset();
         setImageUrl("");
-        setHasFile(false);
         setPreviewError(false);
         router.refresh();
       }
@@ -63,19 +61,21 @@ export function SubmitNomineeForm({
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
         <label htmlFor="title" className={labelClass}>
-          Nome da figurinha *
+          Nome ou frase *
         </label>
         <input
           id="title"
           name="title"
           required
-          placeholder="Ex.: Gato julgando"
+          minLength={2}
+          maxLength={280}
+          placeholder="Ex.: Marina, Gato julgando ou “Só mais cinco minutos”"
           className={inputClass}
         />
       </div>
       <div>
         <label htmlFor="author" className={labelClass}>
-          Seu nome (autor)
+          Seu nome (quem indicou)
         </label>
         <input
           id="author"
@@ -85,19 +85,18 @@ export function SubmitNomineeForm({
         />
       </div>
       <div>
-        <label htmlFor="stickerFile" className={labelClass}>Arquivo da figurinha ou GIF</label>
-        <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} onChange={(e) => setHasFile(Boolean(e.target.files?.length))} />
+        <label htmlFor="stickerFile" className={labelClass}>Imagem ou GIF (opcional)</label>
+        <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} />
         <p className="mt-1.5 text-xs text-faded">Até 4 MB. Selecione um arquivo ou informe uma URL abaixo.</p>
       </div>
       <div>
         <label htmlFor="imageUrl" className={labelClass}>
-          URL da imagem ou GIF
+          URL da imagem ou GIF (opcional)
         </label>
         <input
           id="imageUrl"
           name="imageUrl"
           type="url"
-          required={!hasFile}
           placeholder="https://…/minha-figurinha.gif"
           className={inputClass}
           value={imageUrl}
@@ -122,7 +121,7 @@ export function SubmitNomineeForm({
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={imageUrl}
-              alt="Prévia da figurinha"
+              alt="Prévia da imagem"
               className="size-20 shrink-0 rounded-xl border border-ink/5 object-cover"
               onError={() => setPreviewError(true)}
             />
@@ -174,7 +173,7 @@ export function SubmitNomineeForm({
         className="flex w-full items-center justify-center gap-2 rounded-full bg-abyss px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:opacity-60"
       >
         <Droplet className="size-4 text-aqua" />
-        {pending ? "Enviando…" : "Enviar figurinha"}
+        {pending ? "Enviando…" : "Enviar indicação"}
       </button>
     </form>
   );
@@ -195,7 +194,7 @@ export function CreateCategoryForm() {
       if (res.ok) {
         form.reset();
         // Categoria criada: vai direto pra página dela, onde dá pra
-        // enviar a primeira figurinha já com a categoria pré-selecionada.
+        // enviar a primeira indicação já com a categoria pré-selecionada.
         if (res.slug) router.push(`/categorias/${res.slug}`);
         else router.refresh();
       }
@@ -212,7 +211,7 @@ export function CreateCategoryForm() {
           id="catName"
           name="name"
           required
-          placeholder="Ex.: Pior Figurinha"
+          placeholder="Ex.: Frase do Ano"
           className={inputClass}
         />
       </div>

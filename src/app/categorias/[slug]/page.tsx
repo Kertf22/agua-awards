@@ -60,7 +60,7 @@ export default async function CategoryPage({
               <span className="font-display text-lg font-semibold text-foam">
                 {inCategory.length}
               </span>{" "}
-              figurinhas
+              indicações
             </p>
             <p className="font-mono text-xs text-foam/70">
               <span className="font-display text-lg font-semibold text-foam">
@@ -94,18 +94,18 @@ export default async function CategoryPage({
         <div className="mt-12 rounded-[28px] border border-dashed border-water/40 bg-card/60 px-6 py-14 text-center">
           <Droplet className="mx-auto size-8 text-water" />
           <p className="mt-3 font-display text-xl font-semibold">
-            Nenhuma figurinha nesta categoria ainda.
+            Nenhuma indicação nesta categoria ainda.
           </p>
           <Link
             href={`/enviar?categoria=${category.slug}`}
             className="mt-5 inline-block rounded-full bg-abyss px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark"
           >
-            Enviar a primeira figurinha
+            Enviar a primeira indicação
           </Link>
         </div>
       ) : (
         <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_340px]">
-          <section aria-label="Figurinhas em votação">
+          <section aria-label="Indicações em votação">
             <div className="grid gap-5 sm:grid-cols-2">
               {ranked.map((nominee, i) => (
                 <NomineeCard
@@ -124,7 +124,7 @@ export default async function CategoryPage({
                 className="inline-flex items-center gap-2 text-sm font-semibold text-water-dark underline decoration-water/50 decoration-2 underline-offset-4 transition hover:text-water"
               >
                 <Droplet className="size-4 text-water" />
-                Enviar uma figurinha pra esta categoria
+                Enviar uma indicação pra esta categoria
               </Link>
             </p>
           </section>

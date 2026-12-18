@@ -22,8 +22,7 @@ export default function NovaCategoriaPage() {
             Nova categoria
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
-            Primeiro a categoria, depois as figurinhas. Dê um nome à disputa —
-            o próximo passo é enviar as concorrentes.
+            Crie uma categoria para premiar frases, pessoas, figurinhas ou qualquer outro destaque do grupo.
           </p>
         </div>
       </section>
@@ -58,7 +57,7 @@ export default function NovaCategoriaPage() {
                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-abyss font-mono text-[11px] text-aqua">
                   2
                 </span>
-                Envie figurinhas ou GIFs pra ela.
+                Envie indicações para a nova categoria.
               </li>
               <li className="flex gap-3">
                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-abyss font-mono text-[11px] text-aqua">
@@ -75,7 +74,7 @@ export default function NovaCategoriaPage() {
               href="/enviar"
               className="font-semibold text-water-dark underline underline-offset-4 transition hover:text-water"
             >
-              Enviar figurinha →
+              Enviar indicação →
             </Link>
           </div>
         </aside>

@@ -19,7 +19,7 @@ import { readVoteMap, saveVoteMap } from "@/lib/votes";
 
 export type ActionResult =
   // `slug` é o slug da categoria criada (createCategory) ou da categoria
-  // da figurinha enviada (createNominee) — usado para o link "Ver categoria".
+  // da indicação enviada (createNominee) — usado para o link "Ver categoria".
   | { ok: true; message: string; slug?: string }
   | { ok: false; message: string };
 
@@ -90,7 +90,7 @@ async function nomineeImageDataUrlFromUpload(
 }
 
 /**
- * 1 voto por categoria (cookie). Votar em outra figurinha da mesma
+ * 1 voto por categoria (cookie). Votar em outra indicação da mesma
  * categoria move o voto no Postgres (transação em applyVote).
  * Chamar via onClick a partir de um Client Component.
  */
@@ -98,20 +98,20 @@ export async function voteForNominee(
   nomineeId: string,
 ): Promise<ActionResult> {
   const nominee = await getNomineeById(nomineeId);
-  if (!nominee) return { ok: false, message: "Figurinha não encontrada." };
+  if (!nominee) return { ok: false, message: "Indicação não encontrada." };
 
   const votes = await readVoteMap();
   const previousId = votes[nominee.categoryId] ?? null;
 
   if (previousId === nomineeId) {
-    return { ok: false, message: "Você já votou nesta figurinha." };
+    return { ok: false, message: "Você já votou nesta indicação." };
   }
 
   const applied = await applyVote({
     nomineeId,
     previousNomineeId: previousId,
   });
-  if (!applied) return { ok: false, message: "Figurinha não encontrada." };
+  if (!applied) return { ok: false, message: "Indicação não encontrada." };
 
   votes[nominee.categoryId] = nomineeId;
   await saveVoteMap(votes);
@@ -126,7 +126,8 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   let imageUrl = text(formData, "imageUrl");
   const categoryId = text(formData, "categoryId");
 
-  if (title.length < 2) return { ok: false, message: "Dê um nome à figurinha." };
+  if (title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
+  if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   if (!categoryId) return { ok: false, message: "Escolha uma categoria." };
 
   const category = await getCategoryById(categoryId);
@@ -140,7 +141,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
       return { ok: false, message: uploadResult.errorMessage };
     }
     imageUrl = uploadResult.imageDataUrl;
-  } else {
+  } else if (imageUrl) {
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(imageUrl);
@@ -149,7 +150,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
       return {
         ok: false,
         message:
-          "Envie o arquivo da figurinha ou do GIF, ou cole uma URL válida de imagem (http/https).",
+          "Use uma URL de imagem que comece com http:// ou https://.",
       };
     }
   }
@@ -157,7 +158,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   await insertNominee({
     id: randomUUID(),
     categoryId,
-    title: title.slice(0, 80),
+    title,
     author: author.slice(0, 40),
     imageUrl,
     kind: detectKind(imageUrl),

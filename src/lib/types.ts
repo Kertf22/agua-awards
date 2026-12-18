@@ -22,6 +22,7 @@ export type Nominee = {
   categoryId: string;
   title: string;
   author: string;
+  /** Vazio quando a indicação tem apenas texto. */
   imageUrl: string;
   kind: NomineeKind;
   votes: number;

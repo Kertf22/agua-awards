@@ -25,7 +25,7 @@ export function RankingList({
   if (nominees.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-water/35 px-5 py-8 text-center text-sm text-faded">
-        Nenhuma figurinha por aqui ainda.{" "}
+        Nenhuma indicação por aqui ainda.{" "}
         <Link
           href={emptyAction.href}
           className="font-semibold text-water-dark underline underline-offset-4 hover:text-water"
@@ -54,13 +54,15 @@ export function RankingList({
               />
               {String(i + 1).padStart(2, "0")}
             </span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={nominee.imageUrl}
-              alt=""
-              className="size-12 shrink-0 rounded-2xl border border-ink/5 object-cover"
-              loading="lazy"
-            />
+            {nominee.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={nominee.imageUrl}
+                alt=""
+                className="size-12 shrink-0 rounded-2xl border border-ink/5 object-cover"
+                loading="lazy"
+              />
+            ) : null}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">
                 {nominee.title}

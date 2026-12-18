@@ -23,9 +23,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Água Awards — Premiação de Figurinhas",
+  title: "Água Awards — Premiação do Grupo",
   description:
-    "Categorias, figurinhas, GIFs e votação. Escolha as melhores e monte o ranking.",
+    "Vote em frases, pessoas, figurinhas e outras indicações do grupo.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -69,7 +69,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 className="ml-0.5 flex items-center gap-1.5 rounded-full bg-abyss px-4 py-2 font-semibold text-foam transition hover:bg-water-dark sm:ml-1"
               >
                 <Droplet className="size-3.5 text-aqua" />
-                Enviar figurinha
+                Enviar indicação
               </Link>
             </nav>
           </div>

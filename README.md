@@ -1,7 +1,6 @@
 # 💧 Água Awards
 
-App Next.js de premiação de figurinhas: diversas **categorias**, figurinhas e
-GIFs concorrendo, **votação** e **ranking** ao vivo.
+App Next.js para premiar frases, pessoas, figurinhas e outros destaques do grupo, com **votação** e **ranking** ao vivo.
 
 ## Como rodar
 
@@ -14,19 +13,19 @@ Abra http://localhost:3000
 
 ## O que já tem (v1)
 
-- **Categorias** — ex.: Melhor Figurinha, Mais Engraçada, Melhor GIF, Ícone Eterno
+- **Categorias** — ex.: Frase do Ano, Pessoa do Ano, Melhor Figurinha
   (`/`, clique numa categoria)
-- **Votação** — na página da categoria, em cada figurinha/GIF. Vale
-  **1 voto por categoria** por navegador (cookie); votar em outra figurinha
+- **Votação** — na página da categoria, em cada indicação. Vale
+  **1 voto por categoria** por navegador (cookie); votar em outra indicação
   **troca** o voto.
 - **Ranking**
   - Por categoria: na lateral da página da categoria, ordenado por votos.
-  - Geral: `/ranking` — todas as figurinhas + pódio (top 3) de cada categoria.
-- **Enviar figurinha/GIF** — `/enviar`: envia o **arquivo** (`.webp` do
+  - Geral: `/ranking` — todas as indicações + pódio (top 3) de cada categoria.
+- **Enviar indicação** — `/enviar`: informe um nome ou uma frase. Se quiser incluir uma imagem, envie o **arquivo** (`.webp` do
   WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing ou cola a URL direta da imagem. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
 - **Criar categoria** — página própria em `/categorias/nova` (o `/enviar` é só
-  para figurinhas; ao criar, a categoria nova já abre com o link para enviar a
-  primeira figurinha com ela pré-selecionada via `/enviar?categoria=slug`).
+  para indicações; ao criar, a categoria nova já abre com o link para enviar a
+  primeira indicação com ela pré-selecionada via `/enviar?categoria=slug`).
 
 ## Banco — Neon Postgres
 
@@ -51,13 +50,13 @@ do Neon e recarregue o app.
 src/lib/db.ts      pool pg + schema/seed + queries (voto em transação)
 src/lib/seed.ts    categorias e figurinhas iniciais
 src/lib/votes.ts   voto por categoria no cookie
-src/app/actions.ts Server Actions: votar, enviar figurinha, criar categoria
+src/app/actions.ts Server Actions: votar, enviar indicação, criar categoria
 db/schema.sql      schema de referência (categories, nominees)
 scripts/check-db.mjs  verificação rápida da conexão
 ```
 
 ## Próximos passos possíveis
 
-- Login / autor da figurinha
+- Login / autoria da indicação
 - Encerramento da votação com tela de vencedores
 - ORM (Drizzle/Prisma) e migrations formais, se o schema crescer

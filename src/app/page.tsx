@@ -19,7 +19,7 @@ export default async function HomePage() {
 
   const stats = [
     { label: "Categorias", value: db.categories.length },
-    { label: "Figurinhas", value: totalNominees },
+    { label: "Indicações", value: totalNominees },
     { label: "Votos", value: totalVotes },
   ];
 
@@ -52,7 +52,7 @@ export default async function HomePage() {
               Água Awards<span className="text-water">.</span>
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-foam/75 sm:text-lg">
-              Categorias, figurinhas e GIFs disputando quem é a melhor. Um voto
+              Vote nas melhores frases, pessoas, figurinhas e muito mais. Um voto
               por categoria — trocou de ideia, troca o voto.
             </p>
 
@@ -109,12 +109,14 @@ export default async function HomePage() {
                 href="/ranking"
                 className="absolute -bottom-2 left-1/2 flex max-w-[92%] -translate-x-1/2 items-center gap-2.5 rounded-full border border-foam/15 bg-abyss/70 py-1.5 pl-1.5 pr-4 backdrop-blur-md transition hover:border-aqua/40"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={overallLeader.imageUrl}
-                  alt=""
-                  className="size-8 shrink-0 rounded-full object-cover"
-                />
+                {overallLeader.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={overallLeader.imageUrl}
+                    alt=""
+                    className="size-8 shrink-0 rounded-full object-cover"
+                  />
+                ) : null}
                 <span className="min-w-0 truncate text-xs">
                   <span className="font-semibold text-foam">
                     {overallLeader.title}
@@ -184,13 +186,15 @@ export default async function HomePage() {
                 <div className="mt-5 rounded-2xl bg-foam p-3">
                   {leader ? (
                     <div className="flex items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={leader.imageUrl}
-                        alt=""
-                        className="size-12 shrink-0 rounded-xl border border-ink/5 object-cover"
-                        loading="lazy"
-                      />
+                      {leader.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={leader.imageUrl}
+                          alt=""
+                          className="size-12 shrink-0 rounded-xl border border-ink/5 object-cover"
+                          loading="lazy"
+                        />
+                      ) : null}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">
                           {leader.title}
@@ -203,14 +207,14 @@ export default async function HomePage() {
                     </div>
                   ) : (
                     <p className="py-2 text-center text-sm text-faded">
-                      Ainda sem figurinhas — envie a primeira.
+                      Ainda sem indicações — envie a primeira.
                     </p>
                   )}
                 </div>
 
                 <div className="mt-4 flex items-center justify-between gap-3 text-xs">
                   <span className="font-mono text-faded">
-                    {inCategory.length} figurinhas · {categoryVotes} votos
+                    {inCategory.length} indicações · {categoryVotes} votos
                   </span>
                   {voted ? (
                     <span className="flex items-center gap-1.5 font-semibold text-coral-ink">
@@ -242,7 +246,7 @@ export default async function HomePage() {
             </p>
             <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-faded">
               Comece criando a primeira categoria. Depois é só enviar as
-              figurinhas pra ela.
+              indicações pra ela.
             </p>
             <Link
               href="/categorias/nova"
