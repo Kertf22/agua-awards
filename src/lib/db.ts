@@ -50,6 +50,8 @@ export function getPool(): Pool {
 }
 
 const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS seasons (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -79,6 +81,15 @@ CREATE TABLE IF NOT EXISTS nominees (
 );
 CREATE INDEX IF NOT EXISTS nominees_category_idx ON nominees (category_id);
 CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
+ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
+CREATE TABLE IF NOT EXISTS user_votes (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, category_id)
+);
+
 `;
 
 export function ensureDatabase(): Promise<void> {
@@ -173,11 +184,11 @@ export async function listCategorySlugs(): Promise<string[]> {
   return rows.map((r) => r.slug);
 }
 
-export async function insertCategory(category: Category): Promise<void> {
+export async function insertCategory(category: Category, userId: string): Promise<void> {
   await ensureDatabase();
   await getPool().query(
-    `INSERT INTO categories (id, slug, name, description, emoji, created_at, season_id)
-     VALUES ($1,$2,$3,$4,$5,$6, (SELECT id FROM seasons WHERE active))`,
+    `INSERT INTO categories (id, slug, name, description, emoji, created_at, season_id, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6, (SELECT id FROM seasons WHERE active), $7)`,
     [
       category.id,
       category.slug,
@@ -185,15 +196,16 @@ export async function insertCategory(category: Category): Promise<void> {
       category.description,
       category.emoji,
       category.createdAt,
+      userId,
     ],
   );
 }
 
-export async function insertNominee(nominee: Nominee): Promise<void> {
+export async function insertNominee(nominee: Nominee, userId: string): Promise<void> {
   await ensureDatabase();
   await getPool().query(
-    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [
       nominee.id,
       nominee.categoryId,
@@ -203,6 +215,7 @@ export async function insertNominee(nominee: Nominee): Promise<void> {
       nominee.kind,
       nominee.votes,
       nominee.createdAt,
+      userId,
     ],
   );
 }
@@ -211,43 +224,24 @@ export async function insertNominee(nominee: Nominee): Promise<void> {
  * Aplica 1 voto (transação): decrementa o voto anterior da mesma categoria,
  * se houver, e incrementa o novo. Retorna a categoria da figurinha votada.
  */
-export async function applyVote({
-  nomineeId,
-  previousNomineeId,
-}: {
-  nomineeId: string;
-  previousNomineeId?: string | null;
-}): Promise<{ categoryId: string } | null> {
+export async function applyVote(nomineeId: string, userId: string): Promise<"ok" | "same" | "missing"> {
   await ensureDatabase();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
-    const { rows } = await client.query<NomineeRow>(
-      "SELECT * FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) FOR UPDATE",
-      [nomineeId],
-    );
-    if (!rows[0]) {
-      await client.query("ROLLBACK");
-      return null;
-    }
-    if (previousNomineeId && previousNomineeId !== nomineeId) {
-      await client.query(
-        "UPDATE nominees SET votes = GREATEST(votes - 1, 0) WHERE id = $1 AND category_id = $2",
-        [previousNomineeId, rows[0].category_id],
-      );
-    }
-    await client.query(
-      "UPDATE nominees SET votes = votes + 1 WHERE id = $1",
-      [nomineeId],
-    );
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
+    const { rows } = await client.query<{ category_id: string }>(
+      "SELECT category_id FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) FOR UPDATE", [nomineeId]);
+    if (!rows[0]) { await client.query("ROLLBACK"); return "missing"; }
+    const categoryId = rows[0].category_id;
+    const previous = await client.query<{ nominee_id: string }>("SELECT nominee_id FROM user_votes WHERE user_id=$1 AND category_id=$2", [userId, categoryId]);
+    if (previous.rows[0]?.nominee_id === nomineeId) { await client.query("ROLLBACK"); return "same"; }
+    if (previous.rows[0]) await client.query("UPDATE nominees SET votes=GREATEST(votes-1,0) WHERE id=$1", [previous.rows[0].nominee_id]);
+    await client.query("INSERT INTO user_votes (user_id, category_id, nominee_id) VALUES ($1,$2,$3) ON CONFLICT (user_id, category_id) DO UPDATE SET nominee_id=EXCLUDED.nominee_id", [userId, categoryId, nomineeId]);
+    await client.query("UPDATE nominees SET votes=votes+1 WHERE id=$1", [nomineeId]);
     await client.query("COMMIT");
-    return { categoryId: rows[0].category_id };
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+    return "ok";
+  } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
 }
 
 export function slugify(input: string): string {

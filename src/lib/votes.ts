@@ -1,29 +1,11 @@
-import { cookies } from "next/headers";
+import { currentUser } from "./user";
+import { ensureDatabase, getPool } from "./db";
 import type { VoteMap } from "./types";
 
-export const VOTE_COOKIE = "agua-awards-votes";
-
 export async function readVoteMap(): Promise<VoteMap> {
-  const store = await cookies();
-  const raw = store.get(VOTE_COOKIE)?.value;
-  if (!raw) return {};
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as VoteMap;
-    }
-  } catch {
-    // cookie corrompido: ignora e começa do zero
-  }
-  return {};
-}
-
-export async function saveVoteMap(map: VoteMap): Promise<void> {
-  const store = await cookies();
-  store.set(VOTE_COOKIE, JSON.stringify(map), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
+  const user = await currentUser();
+  if (!user) return {};
+  await ensureDatabase();
+  const { rows } = await getPool().query<{ category_id: string; nominee_id: string }>("SELECT category_id, nominee_id FROM user_votes WHERE user_id=$1", [user.id]);
+  return Object.fromEntries(rows.map(row => [row.category_id, row.nominee_id]));
 }

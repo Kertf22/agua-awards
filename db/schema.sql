@@ -34,3 +34,15 @@ CREATE TABLE IF NOT EXISTS nominees (
 
 CREATE INDEX IF NOT EXISTS nominees_category_idx ON nominees (category_id);
 CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
+
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
+
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
+ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
+CREATE TABLE IF NOT EXISTS user_votes (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+  nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, category_id)
+);

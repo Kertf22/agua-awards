@@ -7,7 +7,6 @@ import {
   applyVote,
   detectKind,
   getCategoryById,
-  getNomineeById,
   insertCategory,
   insertNominee,
   listCategorySlugs,
@@ -15,7 +14,8 @@ import {
   uniqueSlug,
 } from "@/lib/db";
 import { MAX_NOMINEE_IMAGE_UPLOAD_BYTES } from "@/lib/types";
-import { readVoteMap, saveVoteMap } from "@/lib/votes";
+import { currentUser } from "@/lib/user";
+
 
 export type ActionResult =
   // `slug` é o slug da categoria criada (createCategory) ou da categoria
@@ -97,30 +97,19 @@ async function nomineeImageDataUrlFromUpload(
 export async function voteForNominee(
   nomineeId: string,
 ): Promise<ActionResult> {
-  const nominee = await getNomineeById(nomineeId);
-  if (!nominee) return { ok: false, message: "Indicação não encontrada." };
-
-  const votes = await readVoteMap();
-  const previousId = votes[nominee.categoryId] ?? null;
-
-  if (previousId === nomineeId) {
-    return { ok: false, message: "Você já votou nesta indicação." };
-  }
-
-  const applied = await applyVote({
-    nomineeId,
-    previousNomineeId: previousId,
-  });
-  if (!applied) return { ok: false, message: "Indicação não encontrada." };
-
-  votes[nominee.categoryId] = nomineeId;
-  await saveVoteMap(votes);
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Informe seu nome para entrar." };
+  const applied = await applyVote(nomineeId, user.id);
+  if (applied === "missing") return { ok: false, message: "Indicação não encontrada." };
+  if (applied === "same") return { ok: false, message: "Você já votou nesta indicação." };
   revalidatePath("/", "layout");
 
   return { ok: true, message: "Voto registrado!" };
 }
 
 export async function createNominee(formData: FormData): Promise<ActionResult> {
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Informe seu nome para entrar." };
   const title = text(formData, "title");
   const author = text(formData, "author") || "Anônimo";
   let imageUrl = "";
@@ -152,7 +141,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     kind: detectKind(imageUrl),
     votes: 0,
     createdAt: new Date().toISOString(),
-  });
+  }, user.id);
   revalidatePath("/", "layout");
   return {
     ok: true,
@@ -164,6 +153,8 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
 export async function createCategory(
   formData: FormData,
 ): Promise<ActionResult> {
+  const user = await currentUser();
+  if (!user) return { ok: false, message: "Informe seu nome para entrar." };
   const name = text(formData, "name");
   const description = text(formData, "description");
   const emoji = text(formData, "emoji") || "🏆";
@@ -187,7 +178,7 @@ export async function createCategory(
     description: description.slice(0, 200),
     emoji: emoji.slice(0, 8),
     createdAt: new Date().toISOString(),
-  });
+  }, user.id);
   revalidatePath("/", "layout");
   return { ok: true, message: `Categoria “${name}” criada!`, slug };
 }
