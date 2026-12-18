@@ -37,6 +37,7 @@ export function SubmitNomineeForm({
   const [result, setResult] = useState<string | null>(null);
   const [resultHref, setResultHref] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
+  const [hasFile, setHasFile] = useState(false);
   const [previewError, setPreviewError] = useState(false);
   const isGif = imageUrl.toLowerCase().split("?")[0].endsWith(".gif");
 
@@ -51,6 +52,7 @@ export function SubmitNomineeForm({
       if (res.ok) {
         form.reset();
         setImageUrl("");
+        setHasFile(false);
         setPreviewError(false);
         router.refresh();
       }
@@ -83,14 +85,19 @@ export function SubmitNomineeForm({
         />
       </div>
       <div>
+        <label htmlFor="stickerFile" className={labelClass}>Arquivo da figurinha ou GIF</label>
+        <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} onChange={(e) => setHasFile(Boolean(e.target.files?.length))} />
+        <p className="mt-1.5 text-xs text-faded">Até 4 MB. Selecione um arquivo ou informe uma URL abaixo.</p>
+      </div>
+      <div>
         <label htmlFor="imageUrl" className={labelClass}>
-          URL da imagem ou GIF *
+          URL da imagem ou GIF
         </label>
         <input
           id="imageUrl"
           name="imageUrl"
           type="url"
-          required
+          required={!hasFile}
           placeholder="https://…/minha-figurinha.gif"
           className={inputClass}
           value={imageUrl}

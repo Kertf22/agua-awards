@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
+import { UTApi } from "uploadthing/server";
 import {
   applyVote,
   detectKind,
@@ -60,8 +61,7 @@ function resolveNomineeImageMimeType(file: File): string | null {
 }
 
 /**
- * Converte o arquivo enviado para data URL (base64) gravável direto em
- * `nominees.image_url` — upload no banco, sem bucket nem storage novo.
+ * Envia o arquivo ao UploadThing e retorna sua URL pública.
  * Retorna a mensagem de erro, ou null quando o upload foi aceito.
  */
 async function nomineeImageDataUrlFromUpload(
@@ -80,8 +80,13 @@ async function nomineeImageDataUrlFromUpload(
         "Formato não aceito. Envie .webp (figurinha do WhatsApp), .gif, .png, .jpg, .svg ou .avif.",
     };
   }
-  const imageBytesBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
-  return { imageDataUrl: `data:${mimeType};base64,${imageBytesBase64}` };
+  try {
+    const result = await new UTApi().uploadFiles(file);
+    if (result.error || !result.data) throw new Error("Upload failed");
+    return { imageDataUrl: result.data.ufsUrl };
+  } catch {
+    return { errorMessage: "Não foi possível enviar o arquivo. Tente novamente." };
+  }
 }
 
 /**
@@ -124,7 +129,10 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   if (title.length < 2) return { ok: false, message: "Dê um nome à figurinha." };
   if (!categoryId) return { ok: false, message: "Escolha uma categoria." };
 
-  // Upload direto (arquivo do celular/PC -> banco) tem prioridade sobre a URL.
+  const category = await getCategoryById(categoryId);
+  if (!category) return { ok: false, message: "Categoria não encontrada." };
+
+  // O arquivo tem prioridade sobre a URL.
   const uploadedStickerFile = formData.get("stickerFile");
   if (uploadedStickerFile instanceof File && uploadedStickerFile.size > 0) {
     const uploadResult = await nomineeImageDataUrlFromUpload(uploadedStickerFile);
@@ -145,9 +153,6 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
       };
     }
   }
-
-  const category = await getCategoryById(categoryId);
-  if (!category) return { ok: false, message: "Categoria não encontrada." };
 
   await insertNominee({
     id: randomUUID(),

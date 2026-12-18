@@ -23,8 +23,7 @@ Abra http://localhost:3000
   - Por categoria: na lateral da página da categoria, ordenado por votos.
   - Geral: `/ranking` — todas as figurinhas + pódio (top 3) de cada categoria.
 - **Enviar figurinha/GIF** — `/enviar`: envia o **arquivo** (`.webp` do
-  WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) com prévia —
-  o arquivo é gravado direto no banco — ou cola a URL direta da imagem.
+  WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing ou cola a URL direta da imagem. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
 - **Criar categoria** — página própria em `/categorias/nova` (o `/enviar` é só
   para figurinhas; ao criar, a categoria nova já abre com o link para enviar a
   primeira figurinha com ela pré-selecionada via `/enviar?categoria=slug`).
