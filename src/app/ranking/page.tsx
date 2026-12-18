@@ -16,8 +16,10 @@ export default async function RankingPage() {
     });
     return (
       <div className="mx-auto max-w-6xl px-4 py-12">
-        <h1 className="font-display text-4xl font-semibold">Resultados em sigilo</h1>
+        <section className="page-heading">
+          <h1 className="page-title">Resultados em sigilo</h1>
         <p className="mt-4">{date ? `Divulgação em ${date} (horário de Maceió).` : "Divulgação ainda sem data definida."}</p>
+        </section>
       </div>
     );
   }
@@ -29,25 +31,20 @@ export default async function RankingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
-      <section className="relative overflow-hidden rounded-lg border border-abyss bg-abyss text-foam">
-        <div aria-hidden className="hero-water absolute inset-0" />
-        <Droplet
-          aria-hidden
-          className="pointer-events-none absolute -right-8 -top-8 size-56 rotate-12 text-aqua/10 sm:size-72"
-        />
-        <div className="relative px-6 py-10 sm:px-10 sm:py-12">
-          <h1 className="font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-            Ranking geral
+      <section className="page-heading">
+        <div>
+          <h1 className="page-title">
+            Resultados da temporada
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
-            <span className="font-mono text-sm text-aqua">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink sm:text-lg">
+            <span className="font-mono text-sm text-ink">
               {totalVotes} {totalVotes === 1 ? "voto" : "votos"}
             </span>
           </p>
         </div>
       </section>
 
-      <div className="mt-8 rounded-lg border border-ink/15 bg-card p-5 sm:p-7">
+      <div className="mt-8 rounded-lg bg-card p-5 sm:p-7">
         <RankingList
           nominees={overall}
           categoriesById={categoriesById}
@@ -75,7 +72,7 @@ export default async function RankingPage() {
             return (
               <article
                 key={category.id}
-                className="rounded-lg border border-ink/15 bg-card p-5 sm:p-6"
+                className="rounded-lg bg-card p-5 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
                   <h3 className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight">
@@ -89,7 +86,7 @@ export default async function RankingPage() {
                   </h3>
                   <Link
                     href={`/categorias/${category.slug}`}
-                    className="shrink-0 rounded-full bg-abyss px-4 py-1.5 text-xs font-semibold text-foam transition hover:bg-water-dark"
+                    className="shrink-0 rounded-full bg-water-dark px-4 py-1.5 text-xs font-semibold text-ink transition hover:bg-water-dark"
                   >
                     Votar →
                   </Link>

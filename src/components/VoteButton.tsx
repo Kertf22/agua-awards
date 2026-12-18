@@ -45,8 +45,8 @@ export function VoteButton({
           voted
             ? "flex w-full cursor-default items-center justify-center gap-1.5 rounded-full border border-coral/50 bg-coral/10 px-4 py-2.5 text-sm font-semibold text-coral-ink"
             : hasVotedElsewhere
-              ? "w-full rounded-full border border-ink/20 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:opacity-60"
-              : "w-full rounded-full bg-abyss px-4 py-2.5 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:opacity-60"
+              ? "w-full rounded-full border border-ink/20 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:cursor-wait"
+              : "w-full rounded-full bg-water-dark px-4 py-2.5 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:cursor-wait"
         }
       >
         {voted ? <Droplet className="size-3.5 text-coral" /> : null}

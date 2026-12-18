@@ -38,14 +38,14 @@ export function NomineeCard({
             loading="lazy"
           />
         ) : null}
-        {rank !== undefined && <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-abyss/85 px-2.5 py-1 font-mono text-xs font-medium text-foam backdrop-blur-sm">
+        {rank !== undefined && <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-abyss px-2.5 py-1 font-mono text-xs font-medium text-foam backdrop-blur-sm">
           <Droplet
-            className={`size-3.5 ${rank === 1 ? "text-coral" : "text-aqua"}`}
+            className={`size-3.5 text-aqua`}
           />
           {String(rank).padStart(2, "0")}º
         </span>}
         {nominee.imageUrl ? (
-          <span className="absolute right-3 top-3 rounded-full bg-foam/90 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-sm">
+          <span className="absolute right-3 top-3 rounded-full bg-foam px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-sm">
             {nominee.kind === "gif" ? "GIF" : "Imagem"}
           </span>
         ) : null}

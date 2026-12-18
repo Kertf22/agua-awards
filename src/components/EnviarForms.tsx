@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createCategory, createNominee } from "@/app/actions";
@@ -8,8 +8,8 @@ import type { Category } from "@/lib/types";
 import { Droplet } from "./Droplet";
 
 const inputClass =
-  "w-full rounded-lg border border-ink/15 bg-foam/60 px-3.5 py-2.5 text-base text-ink sm:text-sm placeholder:text-faded/70 transition focus:border-water focus:bg-white focus:outline-none focus:ring-2 focus:ring-water/20";
-const labelClass = "mb-1.5 block text-sm font-semibold text-ink/80";
+  "w-full rounded-lg bg-foam/60 px-3.5 py-2.5 text-base text-ink sm:text-sm transition focus:border-water focus:bg-white ";
+const labelClass = "mb-1.5 block text-sm font-semibold text-ink";
 
 function ResultMessage({ message }: { message: string | null }) {
   if (!message) return null;
@@ -27,12 +27,21 @@ function ResultMessage({ message }: { message: string | null }) {
 export function SubmitNomineeForm({
   categories,
   defaultCategoryId,
+  onSuccess,
 }: {
   categories: Category[];
   /** Pré-seleciona a categoria (ex.: veio de /enviar?categoria=slug). */
   defaultCategoryId?: string;
+  onSuccess?: () => void;
 }) {
   const router = useRouter();
+  const id = useId();
+  const [nomineeType, setNomineeType] = useState<"text" | "image">("text");
+  const [preview, setPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (preview) return () => URL.revokeObjectURL(preview);
+  }, [preview]);
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<string | null>(null);
   const [resultHref, setResultHref] = useState<string | null>(null);
@@ -57,7 +66,10 @@ export function SubmitNomineeForm({
       setResultHref(res.ok && res.slug ? `/categorias/${res.slug}` : null);
       if (res.ok) {
         form.reset();
+        setPreview(null);
+        setNomineeType("text");
         router.refresh();
+        onSuccess?.();
       }
     });
   }
@@ -65,61 +77,11 @@ export function SubmitNomineeForm({
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="title" className={labelClass}>
-          Nome ou frase *
-        </label>
-        <input
-          id="title"
-          name="title"
-          required
-          minLength={2}
-          maxLength={280}
-          placeholder="Ex.: Marina, Gato julgando ou “Só mais cinco minutos”"
-          className={inputClass}
-        />
-      </div>
-      <div>
-        <label htmlFor="author" className={labelClass}>
-          Seu nome (quem indicou)
-        </label>
-        <input
-          id="author"
-          name="author"
-          placeholder="Ex.: Marina"
-          className={inputClass}
-        />
-      </div>
-      <div>
-        <div className="mb-1.5 flex items-center gap-2">
-          <label htmlFor="stickerFile" className="text-sm font-semibold text-ink/80">Imagem ou GIF (opcional)</label>
-          <details className="relative">
-            <summary aria-label="Como pegar uma figurinha do WhatsApp" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-water text-xs font-bold text-water-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-water">i</summary>
-            <div className="fixed inset-x-4 top-1/2 z-50 max-h-[80dvh] -translate-y-1/2 overflow-y-auto rounded-lg border border-ink/15 bg-white p-5 text-sm leading-relaxed text-ink shadow-lg sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2">
-              <h3 className="mb-3 text-base font-bold">Como pegar uma figurinha do WhatsApp</h3>
-              <p className="font-semibold">Pelo computador</p>
-              <ol className="mb-3 list-decimal space-y-1 pl-5">
-                <li>Abra o WhatsApp Web no navegador e encontre a figurinha na conversa.</li>
-                <li>Clique com o botão direito na figurinha e escolha a opção para salvar a imagem, se disponível.</li>
-                <li>Volte aqui, clique no campo de arquivo e selecione a imagem salva.</li>
-              </ol>
-              <p className="mb-3">A opção de salvar pode não aparecer. Nesse caso, tente o caminho para Android abaixo ou use uma captura de tela.</p>
-              <p className="font-semibold">No Android</p>
-              <p className="mb-3">No aplicativo de arquivos, procure em Armazenamento interno → Android → media → com.whatsapp → WhatsApp → Media → WhatsApp Stickers. Selecione o arquivo WebP da figurinha recebida. A pasta e os arquivos disponíveis podem variar conforme o aparelho.</p>
-              <p className="font-semibold">No iPhone</p>
-              <p>As figurinhas não ficam disponíveis em uma pasta acessível no app Arquivos. Se não conseguir salvá-las pelo WhatsApp Web, faça uma captura de tela e selecione a imagem aqui. A captura não preserva a animação nem a transparência.</p>
-              <p className="mt-3 text-xs text-faded">Aceitamos arquivos WebP, GIF, PNG, JPG, SVG e AVIF de até 4 MB.</p>
-            </div>
-          </details>
-        </div>
-        <input id="stickerFile" name="stickerFile" type="file" accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*" className={inputClass} />
-        <p className="mt-1.5 text-xs text-faded">Até 4 MB.</p>
-      </div>
-      <div>
-        <label htmlFor="categoryId" className={labelClass}>
+        <label htmlFor={id + "-categoryId"} className={labelClass}>
           Categoria *
         </label>
         <select
-          id="categoryId"
+          id={id + "-categoryId"}
           name="categoryId"
           required
           defaultValue={defaultCategoryId ?? ""}
@@ -135,6 +97,88 @@ export function SubmitNomineeForm({
           ))}
         </select>
       </div>
+      <fieldset>
+        <legend className={labelClass}>Tipo de indicação</legend>
+        <div className="flex gap-4">
+          {(["text", "image"] as const).map((type) => (
+            <label key={type} className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name="nomineeType"
+                value={type}
+                checked={nomineeType === type}
+                className="accent-water-dark"
+                onChange={() => {
+                  setNomineeType(type);
+                  setPreview(null);
+                }}
+              />
+              {type === "text" ? "Texto" : "Imagem"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {nomineeType === "text" ? (
+        <div>
+          <label htmlFor={id + "-title"} className={labelClass}>
+            Nome ou frase *
+          </label>
+          <input
+            id={id + "-title"}
+            name="title"
+            required
+            minLength={2}
+            maxLength={280}
+            placeholder="Ex.: Marina, Gato julgando ou “Só mais cinco minutos”"
+            className={inputClass}
+          />
+        </div>
+      ) : (
+        <div>
+          <div className="mb-1.5 flex items-center gap-2">
+            <label htmlFor={id + "-stickerFile"} className="text-sm font-semibold text-ink">Imagem ou GIF *</label>
+            <details className="relative">
+              <summary aria-label="Como pegar uma figurinha do WhatsApp" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-water text-xs font-bold text-water-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-water">i</summary>
+              <div className="fixed inset-x-4 top-1/2 z-50 max-h-[80dvh] -translate-y-1/2 overflow-y-auto rounded-lg bg-white p-5 text-sm leading-relaxed text-ink shadow-lg sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2">
+                <h3 className="mb-3 text-base font-bold">Como pegar uma figurinha do WhatsApp</h3>
+                <p className="font-semibold">Pelo computador</p>
+                <ol className="mb-3 list-decimal space-y-1 pl-5">
+                  <li>Abra o WhatsApp Web no navegador e encontre a figurinha na conversa.</li>
+                  <li>Clique com o botão direito na figurinha e escolha a opção para salvar a imagem, se disponível.</li>
+                  <li>Volte aqui, clique no campo de arquivo e selecione a imagem salva.</li>
+                </ol>
+                <p className="mb-3">A opção de salvar pode não aparecer. Nesse caso, tente o caminho para Android abaixo ou use uma captura de tela.</p>
+                <p className="font-semibold">No Android</p>
+                <p className="mb-3">No aplicativo de arquivos, procure em Armazenamento interno → Android → media → com.whatsapp → WhatsApp → Media → WhatsApp Stickers. Selecione o arquivo WebP da figurinha recebida. A pasta e os arquivos disponíveis podem variar conforme o aparelho.</p>
+                <p className="font-semibold">No iPhone</p>
+                <p>As figurinhas não ficam disponíveis em uma pasta acessível no app Arquivos. Se não conseguir salvá-las pelo WhatsApp Web, faça uma captura de tela e selecione a imagem aqui. A captura não preserva a animação nem a transparência.</p>
+                <p className="mt-3 text-xs text-faded">Aceitamos arquivos WebP, GIF, PNG, JPG, SVG e AVIF de até 4 MB.</p>
+              </div>
+            </details>
+          </div>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <input
+                id={id + "-stickerFile"}
+                name="stickerFile"
+                type="file"
+                required
+                accept=".webp,.gif,.png,.jpg,.jpeg,.svg,.avif,image/*"
+                className={inputClass}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  setPreview(file ? URL.createObjectURL(file) : null);
+                }}
+              />
+              <p className="mt-1.5 text-xs text-faded">Até 4 MB.</p>
+            </div>
+            {preview && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt="Prévia da imagem ou GIF selecionado" className="size-16 shrink-0 bg-foam object-contain sm:size-24" />
+            )}
+          </div>
+        </div>
+      )}
 
       <ResultMessage message={result} />
       {resultHref ? (
@@ -148,7 +192,7 @@ export function SubmitNomineeForm({
       <button
         type="submit"
         disabled={pending}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-abyss px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-water-dark px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:cursor-wait"
       >
         <Droplet className="size-4 text-aqua" />
         {pending ? "Enviando…" : "Enviar indicação"}
@@ -221,7 +265,7 @@ export function CreateCategoryForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-full border border-ink/20 px-6 py-3 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:opacity-60"
+        className="w-full rounded-full border border-ink/20 px-6 py-3 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:cursor-wait"
       >
         {pending ? "Criando…" : "Criar categoria"}
       </button>

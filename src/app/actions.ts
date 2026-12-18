@@ -110,42 +110,48 @@ export async function voteForNominee(
 export async function createNominee(formData: FormData): Promise<ActionResult> {
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
+  const nomineeType = text(formData, "nomineeType");
+  const isImage = nomineeType === "image";
   const title = text(formData, "title");
-  const author = text(formData, "author") || "Anônimo";
-  let imageUrl = "";
   const categoryId = text(formData, "categoryId");
+  const file = formData.get("stickerFile");
+  const hasFile = file instanceof File && file.size > 0;
 
-  if (title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
+  if (nomineeType && nomineeType !== "text" && !isImage) {
+    return { ok: false, message: "Escolha texto ou imagem." };
+  }
+  if (!isImage && title.length < 2) return { ok: false, message: "Informe o nome ou a frase da indicação." };
   if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
+  if (isImage && !hasFile) return { ok: false, message: "Selecione uma imagem ou GIF." };
   if (!categoryId) return { ok: false, message: "Escolha uma categoria." };
 
   const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
-  const uploadedStickerFile = formData.get("stickerFile");
-  if (uploadedStickerFile instanceof File && uploadedStickerFile.size > 0) {
-    const uploadResult = await nomineeImageDataUrlFromUpload(uploadedStickerFile);
-    if ("errorMessage" in uploadResult) {
-      return { ok: false, message: uploadResult.errorMessage };
-    }
-    imageUrl = uploadResult.imageDataUrl;
-
+  let imageUrl = "";
+  if (hasFile && nomineeType !== "text") {
+    const upload = await nomineeImageDataUrlFromUpload(file);
+    if ("errorMessage" in upload) return { ok: false, message: upload.errorMessage };
+    imageUrl = upload.imageDataUrl;
   }
+
+  const kind = detectKind(imageUrl);
+  const nomineeTitle = isImage ? (kind === "gif" ? "GIF" : "Imagem") : title;
 
   await insertNominee({
     id: randomUUID(),
     categoryId,
-    title,
-    author: author.slice(0, 40),
+    title: nomineeTitle,
+    author: user.name,
     imageUrl,
-    kind: detectKind(imageUrl),
+    kind,
     votes: 0,
     createdAt: new Date().toISOString(),
   }, user.id);
   revalidatePath("/", "layout");
   return {
     ok: true,
-    message: `“${title}” entrou em ${category.name}.`,
+    message: `“${nomineeTitle}” entrou em ${category.name}.`,
     slug: category.slug,
   };
 }

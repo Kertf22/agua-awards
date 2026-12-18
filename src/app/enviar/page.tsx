@@ -18,22 +18,15 @@ export default async function EnviarPage({
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
-      <section className="relative overflow-hidden rounded-lg border border-abyss bg-abyss text-foam">
-        <div aria-hidden className="hero-water absolute inset-0" />
-        <Droplet
-          aria-hidden
-          className="pointer-events-none absolute -right-8 -top-8 size-56 rotate-12 text-aqua/10 sm:size-72"
-        />
-        <div className="relative px-6 py-10 sm:px-10 sm:py-12">
-          <h1 className="font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
-            Enviar indicação
-          </h1>
-        </div>
+      <section className="page-heading">
+        <h1 className="page-title">
+          Enviar indicação
+        </h1>
       </section>
 
       {hasCategories ? (
         <div className="mt-8 ">
-          <section className="rounded-lg border border-ink/15 bg-card p-6 sm:p-8">
+          <section className="rounded-lg bg-card p-6 sm:p-8">
             <SubmitNomineeForm
               categories={db.categories}
               defaultCategoryId={preselected?.id}
@@ -43,7 +36,7 @@ export default async function EnviarPage({
 
         </div>
       ) : (
-        <section className="mt-8 rounded-lg border border-ink/15 bg-card px-6 py-14 text-center">
+        <section className="mt-8 rounded-lg bg-card px-6 py-14 text-center">
           <Droplet className="mx-auto size-9 text-water" />
           <h2 className="mt-4 font-display text-2xl font-semibold tracking-tight">
             Primeiro, crie uma categoria

@@ -1,10 +1,5 @@
 @import "tailwindcss";
 
-/*
- * Sistema visual — "gota d'água"
- * Espuma clara + água profunda + ciano vivo. Coral só para o voto.
- * A gota é o fio condutor: logo, herói, ranking e estado de voto.
- */
 :root {
   --background: #f7f4ed;
   --foreground: #242820;
@@ -19,7 +14,8 @@
   --color-deep: #9d241f;
   --color-lagoon: #81201c;
   --color-ink: #242820;
-  --color-faded: #6b7067;
+  --color-faded: #4c554a;
+  --color-field-edge: #777d71;
   --color-water: #367459;
   --color-water-dark: #285c46;
   --color-aqua: #fff8e9;
@@ -39,11 +35,6 @@ body {
 ::selection {
   background: var(--color-water);
   color: #ffffff;
-}
-
-/* Fundo do painel de água profunda: luzes subaquáticas, sem imagem externa */
-.hero-water {
-  background: #b92d26;
 }
 
 @keyframes float {
@@ -93,11 +84,89 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   outline-offset: 3px;
 }
 
-.orbit-scene { width: min(100%, 340px); height: 340px; }
-.orbit-path { position: absolute; width: 70%; height: 70%; border: 1px solid rgb(247 244 237 / 0.25); border-radius: 50%; }
-.orbit-position { position: absolute; left: 50%; top: 50%; animation: orbit 30s linear infinite; }
-.orbit-card { display: flex; align-items: center; gap: 8px; width: 140px; padding: 8px 10px; border: 1px solid rgb(247 244 237 / 0.3); border-radius: 999px; background: var(--color-deep); box-shadow: 0 4px 16px rgb(80 10 10 / 0.16); animation: orbit-counter 30s linear infinite; animation-delay: inherit; }
-.orbit-position:hover, .orbit-position:focus-within, .orbit-position:hover .orbit-card, .orbit-position:focus-within .orbit-card { animation-play-state: paused; }
-@keyframes orbit { from { transform: rotate(0deg) translateX(115px); } to { transform: rotate(360deg) translateX(115px); } }
-@keyframes orbit-counter { from { transform: translate(-50%, -50%) rotate(0deg); } to { transform: translate(-50%, -50%) rotate(-360deg); } }
-@media (prefers-reduced-motion: reduce) { .orbit-position, .orbit-card { animation-duration: 120s; } }
+.label-title {
+  font-family: Impact, "Arial Black", var(--font-instrument), sans-serif;
+  font-size: clamp(2.25rem, 9vw, 6rem);
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.85;
+  text-transform: uppercase;
+}
+
+
+.page-heading {
+  background: #f3ecd7;
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+
+.page-title {
+  color: var(--color-coral-ink);
+  font-size: clamp(1.875rem, 5vw, 3rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+}
+
+/* Controles compartilham os cantos retos da identidade visual. */
+button,
+input,
+select,
+textarea,
+input::file-selector-button {
+  border-radius: 0;
+}
+
+
+input:not([type="hidden"]),
+select,
+textarea {
+  border: 1px solid var(--color-field-edge);
+  color: var(--color-ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-faded);
+  opacity: 1;
+}
+
+select:invalid {
+  color: var(--color-faded);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-water-dark);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel-enter {
+    animation: panel-enter 160ms ease-out both;
+  }
+
+  @supports selector(details::details-content) and (interpolate-size: allow-keywords) {
+    .category-disclosure {
+      interpolate-size: allow-keywords;
+    }
+
+    .category-disclosure::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      transition: block-size 180ms ease, opacity 140ms ease, content-visibility 180ms allow-discrete;
+    }
+
+    .category-disclosure[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
+    }
+  }
+}
+
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}

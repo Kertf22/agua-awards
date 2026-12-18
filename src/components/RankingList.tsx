@@ -24,7 +24,7 @@ export function RankingList({
 
   if (nominees.length === 0) {
     return (
-      <p className="rounded-lg border border-ink/15 px-5 py-8 text-center text-sm text-faded">
+      <p className="rounded-lg px-5 py-8 text-center text-sm text-faded">
         Nenhuma indicação por aqui ainda.{" "}
         <Link
           href={emptyAction.href}
@@ -37,7 +37,7 @@ export function RankingList({
   }
 
   return (
-    <ol className="divide-y divide-ink/8">
+    <ol className="space-y-1">
       {nominees.map((nominee, i) => {
         const category = categoriesById?.get(nominee.categoryId);
         const isMine = isVoted(nominee.id);
@@ -49,7 +49,7 @@ export function RankingList({
             <span className="flex w-10 shrink-0 items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-faded">
               <Droplet
                 className={`size-4 shrink-0 ${
-                  i < 3 ? "text-water" : "text-ink/15"
+                  i < 3 ? "text-water" : "text-faded"
                 }`}
               />
               {String(i + 1).padStart(2, "0")}
