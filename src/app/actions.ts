@@ -90,18 +90,18 @@ async function nomineeImageDataUrlFromUpload(
 }
 
 /**
- * 1 voto por categoria (cookie). Votar em outra indicação da mesma
- * categoria move o voto no Postgres (transação em applyVote).
+ * Registra uma nota por pessoa e indicação em uma transação.
  * Chamar via onClick a partir de um Client Component.
  */
 export async function voteForNominee(
   nomineeId: string,
+  score: number,
 ): Promise<ActionResult> {
+  if (!Number.isInteger(score) || score < 1 || score > 5) return { ok: false, message: "Escolha uma nota de 1 a 5." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
-  const applied = await applyVote(nomineeId, user.id);
+  const applied = await applyVote(nomineeId, user.id, score);
   if (applied === "missing") return { ok: false, message: "Indicação não encontrada." };
-  if (applied === "same") return { ok: false, message: "Você já votou nesta indicação." };
   revalidatePath("/", "layout");
 
   return { ok: true, message: "Voto registrado!" };

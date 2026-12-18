@@ -70,8 +70,8 @@ export function SubmitNomineeForm({
         form.reset();
         setPreview(null);
         setCategoryId(initialCategoryId);
-        router.refresh();
-        onSuccess?.();
+        if (onSuccess) onSuccess();
+        else router.refresh();
       }
     });
   }

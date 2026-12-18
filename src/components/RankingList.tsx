@@ -86,7 +86,7 @@ export function RankingList({
                 </span>
               ) : (
                 <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-faded">
-                  {nominee.votes === 1 ? "voto" : "votos"}
+                  {nominee.votes === 1 ? "ponto" : "pontos"}
                 </span>
               )}
             </span>

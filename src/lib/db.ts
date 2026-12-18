@@ -105,8 +105,21 @@ CREATE TABLE IF NOT EXISTS user_votes (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
   nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, category_id)
+  PRIMARY KEY (user_id, nominee_id),
+  score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5)
 );
+ALTER TABLE user_votes ADD COLUMN IF NOT EXISTS score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'user_votes'::regclass AND c.contype = 'p'
+      AND pg_get_constraintdef(c.oid) = 'PRIMARY KEY (user_id, nominee_id)'
+  ) THEN
+    ALTER TABLE user_votes DROP CONSTRAINT IF EXISTS user_votes_pkey;
+    ALTER TABLE user_votes ADD PRIMARY KEY (user_id, nominee_id);
+  END IF;
+END $$;
 
 `;
 
@@ -252,25 +265,19 @@ export async function insertNominee(nominee: Nominee, userId: string, nomineeTyp
   return rowCount === 1;
 }
 
-/**
- * Aplica 1 voto (transação): decrementa o voto anterior da mesma categoria,
- * se houver, e incrementa o novo. Retorna a categoria da figurinha votada.
- */
-export async function applyVote(nomineeId: string, userId: string): Promise<"ok" | "same" | "missing"> {
+/** Registra ou altera a nota de uma indicação. */
+export async function applyVote(nomineeId: string, userId: string, score: number): Promise<"ok" | "missing"> {
   await ensureDatabase();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
     const { rows } = await client.query<{ category_id: string }>(
-      "SELECT category_id FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active)) FOR UPDATE", [nomineeId]);
+      "SELECT category_id FROM nominees WHERE id=$1 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active)) FOR UPDATE", [nomineeId]);
     if (!rows[0]) { await client.query("ROLLBACK"); return "missing"; }
-    const categoryId = rows[0].category_id;
-    const previous = await client.query<{ nominee_id: string }>("SELECT nominee_id FROM user_votes WHERE user_id=$1 AND category_id=$2", [userId, categoryId]);
-    if (previous.rows[0]?.nominee_id === nomineeId) { await client.query("ROLLBACK"); return "same"; }
-    if (previous.rows[0]) await client.query("UPDATE nominees SET votes=GREATEST(votes-1,0) WHERE id=$1", [previous.rows[0].nominee_id]);
-    await client.query("INSERT INTO user_votes (user_id, category_id, nominee_id) VALUES ($1,$2,$3) ON CONFLICT (user_id, category_id) DO UPDATE SET nominee_id=EXCLUDED.nominee_id", [userId, categoryId, nomineeId]);
-    await client.query("UPDATE nominees SET votes=votes+1 WHERE id=$1", [nomineeId]);
+    const previous = await client.query<{ score: number }>("SELECT score FROM user_votes WHERE user_id=$1 AND nominee_id=$2", [userId, nomineeId]);
+    await client.query("INSERT INTO user_votes (user_id, category_id, nominee_id, score) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id, nominee_id) DO UPDATE SET score=EXCLUDED.score", [userId, rows[0].category_id, nomineeId, score]);
+    await client.query("UPDATE nominees SET votes=votes+$2 WHERE id=$1", [nomineeId, score - (previous.rows[0]?.score ?? 0)]);
     await client.query("COMMIT");
     return "ok";
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }

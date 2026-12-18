@@ -24,7 +24,7 @@ export default async function RankingPage() {
     );
   }
   const votes = await readVoteMap();
-  const votedIds = new Set(Object.values(votes));
+  const votedIds = new Set(Object.keys(votes));
   const categoriesById = new Map(db.categories.map((c) => [c.id, c]));
   const overall = rankNominees(db.nominees);
   const totalVotes = db.nominees.reduce((sum, n) => sum + n.votes, 0);
@@ -38,7 +38,7 @@ export default async function RankingPage() {
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink sm:text-lg">
             <span className="font-mono text-sm text-ink">
-              {totalVotes} {totalVotes === 1 ? "voto" : "votos"}
+              {totalVotes} {totalVotes === 1 ? "ponto" : "pontos"}
             </span>
           </p>
         </div>

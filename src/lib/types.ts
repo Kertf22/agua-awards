@@ -39,4 +39,4 @@ export type Database = {
 };
 
 /** Voto guardado no cookie: categoriaId -> nomineeId */
-export type VoteMap = Record<string, string>;
+export type VoteMap = Record<string, number>;

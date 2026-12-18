@@ -59,5 +59,6 @@ CREATE TABLE IF NOT EXISTS user_votes (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
   nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, category_id)
+  score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5),
+  PRIMARY KEY (user_id, nominee_id)
 );

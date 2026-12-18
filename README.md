@@ -16,10 +16,9 @@ Abra http://localhost:3000
 - **Categorias** — ex.: Frase do Ano, Pessoa do Ano, Melhor Figurinha
   (`/`, clique numa categoria)
 - **Votação** — na página da categoria, em cada indicação. Vale
-  **1 voto por categoria** por navegador (cookie); votar em outra indicação
-  **troca** o voto.
+  **uma nota de 1 a 5 para cada indicação** por pessoa; a nota pode ser alterada. O ranking soma os pontos.
 - **Ranking**
-  - Por categoria: na lateral da página da categoria, ordenado por votos.
+  - Por categoria: na lateral da página da categoria, ordenado por pontos.
   - Geral: `/ranking` — todas as indicações + pódio (top 3) de cada categoria.
 - **Enviar indicação** — `/enviar`: informe um nome ou uma frase. Se quiser incluir uma imagem, envie o **arquivo** (`.webp` do
   WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
@@ -49,7 +48,7 @@ do Neon e recarregue o app.
 ```text
 src/lib/db.ts      pool pg + schema/seed + queries (voto em transação)
 src/lib/seed.ts    categorias e figurinhas iniciais
-src/lib/votes.ts   voto por categoria no cookie
+src/lib/votes.ts   notas por indicação
 src/app/actions.ts Server Actions: votar, enviar indicação, criar categoria
 db/schema.sql      schema de referência (categories, nominees)
 scripts/check-db.mjs  verificação rápida da conexão

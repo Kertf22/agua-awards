@@ -55,7 +55,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               const totalVotes = db.resultsVisible
                 ? nominees.reduce((total, nominee) => total + nominee.votes, 0)
                 : 0;
-              const myVoteId = votes[category.id];
+              const hasVotes = nominees.some(n => votes[n.id]);
               const count = nominees.length;
 
               return (
@@ -72,7 +72,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         )}
                       </span>
                       <span className="text-right text-xs text-water-dark">
-                        {myVoteId ? "✓ Voto registrado" : count === 0 ? "Sem indicações" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
+                        {hasVotes ? "✓ Avaliação registrada" : count === 0 ? "" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
                       </span>
                       <span aria-hidden className="grid size-7 place-items-center bg-water/10 text-lg leading-none text-water-dark">
                         <span className="group-open/category:hidden">+</span>
@@ -81,14 +81,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                     </summary>
                     <CategoryPanel category={category}>
                       {entries.length ? (
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
                           {entries.map((nominee, index) => (
                             <NomineeCard
                               key={nominee.id}
                               nominee={nominee}
                               rank={db.resultsVisible ? index + 1 : undefined}
-                              voted={myVoteId === nominee.id}
-                              hasVotedElsewhere={Boolean(myVoteId && myVoteId !== nominee.id)}
+                              score={votes[nominee.id] ?? 0}
                               totalVotesInCategory={totalVotes}
                             />
                           ))}
