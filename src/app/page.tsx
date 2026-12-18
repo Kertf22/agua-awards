@@ -86,9 +86,6 @@ export default async function HomePage() {
             Categorias
           </h2>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-faded">
-              <Droplet className="size-3.5 text-water" />1 voto por categoria
-            </p>
             <Link
               href="/categorias/nova"
               className="inline-flex items-center gap-1 rounded-full border border-ink/20 px-3.5 py-1.5 text-xs font-semibold text-ink transition hover:border-water hover:text-water-dark"
