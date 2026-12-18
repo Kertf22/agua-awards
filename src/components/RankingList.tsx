@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { Category, Nominee } from "@/lib/types";
-
-const MEDALS = ["🥇", "🥈", "🥉"];
+import { Droplet } from "./Droplet";
 
 /** Lista ordenada (ranking). `showCategory` liga/desliga o selo da categoria. */
 export function RankingList({
@@ -10,54 +9,63 @@ export function RankingList({
   showCategory = false,
   votedNomineeId,
   votedNomineeIds,
+  emptyAction = { href: "/enviar", label: "Envie a primeira" },
 }: {
   nominees: Nominee[];
   categoriesById?: Map<string, Category>;
   showCategory?: boolean;
   votedNomineeId?: string | null;
   votedNomineeIds?: Set<string>;
+  /** Link do estado vazio (ex.: criar categoria quando ainda não há nenhuma). */
+  emptyAction?: { href: string; label: string };
 }) {
   const isVoted = (id: string) =>
     votedNomineeId === id || Boolean(votedNomineeIds?.has(id));
+
   if (nominees.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-white/20 p-6 text-center text-cream/60">
+      <p className="rounded-2xl border border-dashed border-water/35 px-5 py-8 text-center text-sm text-faded">
         Nenhuma figurinha por aqui ainda.{" "}
-        <Link href="/enviar" className="font-bold text-gold underline">
-          Envie a primeira
+        <Link
+          href={emptyAction.href}
+          className="font-semibold text-water-dark underline underline-offset-4 hover:text-water"
+        >
+          {emptyAction.label}
         </Link>
-        !
       </p>
     );
   }
 
   return (
-    <ol className="divide-y divide-white/10 overflow-hidden rounded-3xl border border-white/10 bg-card">
+    <ol className="divide-y divide-ink/8">
       {nominees.map((nominee, i) => {
         const category = categoriesById?.get(nominee.categoryId);
         const isMine = isVoted(nominee.id);
         return (
-          <li key={nominee.id} className="flex items-center gap-3 p-3 sm:gap-4 sm:p-4">
-            <span className="w-10 shrink-0 text-center font-display text-xl font-extrabold">
-              {MEDALS[i] ?? <span className="text-cream/70">{i + 1}º</span>}
+          <li
+            key={nominee.id}
+            className="flex items-center gap-3 py-3 first:pt-0 last:pb-0 sm:gap-4"
+          >
+            <span className="flex w-10 shrink-0 items-center gap-1.5 font-mono text-xs font-medium tabular-nums text-faded">
+              <Droplet
+                className={`size-4 shrink-0 ${
+                  i < 3 ? "text-water" : "text-ink/15"
+                }`}
+              />
+              {String(i + 1).padStart(2, "0")}
             </span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={nominee.imageUrl}
               alt=""
-              className="size-14 shrink-0 rounded-2xl object-cover"
+              className="size-12 shrink-0 rounded-2xl border border-ink/5 object-cover"
               loading="lazy"
             />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-display font-bold text-cream">
+              <span className="block truncate text-sm font-semibold">
                 {nominee.title}
-                {isMine ? (
-                  <span className="ml-2 rounded-full bg-aqua px-2 py-0.5 align-middle text-[11px] font-bold text-ink">
-                    seu voto
-                  </span>
-                ) : null}
               </span>
-              <span className="block truncate text-sm text-cream/60">
+              <span className="block truncate text-xs text-faded sm:text-[13px]">
                 por {nominee.author}
                 {showCategory && category
                   ? ` · ${category.emoji} ${category.name}`
@@ -65,12 +73,19 @@ export function RankingList({
               </span>
             </span>
             <span className="shrink-0 text-right">
-              <span className="block font-display text-lg font-extrabold text-gold">
+              <span className="block font-display text-base font-semibold tabular-nums">
                 {nominee.votes}
               </span>
-              <span className="block text-xs text-cream/60">
-                {nominee.votes === 1 ? "voto" : "votos"}
-              </span>
+              {isMine ? (
+                <span className="flex items-center justify-end gap-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-coral-ink">
+                  <Droplet className="size-2.5 text-coral" />
+                  seu voto
+                </span>
+              ) : (
+                <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-faded">
+                  {nominee.votes === 1 ? "voto" : "votos"}
+                </span>
+              )}
             </span>
           </li>
         );

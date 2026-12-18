@@ -22,9 +22,12 @@ Abra http://localhost:3000
 - **Ranking**
   - Por categoria: na lateral da página da categoria, ordenado por votos.
   - Geral: `/ranking` — todas as figurinhas + pódio (top 3) de cada categoria.
-- **Enviar figurinha/GIF** — `/enviar`: cola a URL direta da imagem
-  (`.png`, `.jpg`, `.webp`, `.svg`…) ou do `.gif`, com prévia e tipo detectado.
-- **Criar categoria** — também em `/enviar`.
+- **Enviar figurinha/GIF** — `/enviar`: envia o **arquivo** (`.webp` do
+  WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) com prévia —
+  o arquivo é gravado direto no banco — ou cola a URL direta da imagem.
+- **Criar categoria** — página própria em `/categorias/nova` (o `/enviar` é só
+  para figurinhas; ao criar, a categoria nova já abre com o link para enviar a
+  primeira figurinha com ela pré-selecionada via `/enviar?categoria=slug`).
 
 ## Banco — Neon Postgres
 
@@ -56,7 +59,6 @@ scripts/check-db.mjs  verificação rápida da conexão
 
 ## Próximos passos possíveis
 
-- Upload de arquivo (hoje é por URL)
 - Login / autor da figurinha
 - Encerramento da votação com tela de vencedores
 - ORM (Drizzle/Prisma) e migrations formais, se o schema crescer

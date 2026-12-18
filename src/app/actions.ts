@@ -13,15 +13,75 @@ import {
   slugify,
   uniqueSlug,
 } from "@/lib/db";
+import { MAX_NOMINEE_IMAGE_UPLOAD_BYTES } from "@/lib/types";
 import { readVoteMap, saveVoteMap } from "@/lib/votes";
 
 export type ActionResult =
-  | { ok: true; message: string }
+  // `slug` é o slug da categoria criada (createCategory) ou da categoria
+  // da figurinha enviada (createNominee) — usado para o link "Ver categoria".
+  | { ok: true; message: string; slug?: string }
   | { ok: false; message: string };
 
 function text(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Tipos de imagem aceitos no upload: figurinha do WhatsApp vem como .webp. */
+const ACCEPTED_NOMINEE_IMAGE_MIME_TYPES = new Set([
+  "image/avif",
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/svg+xml",
+  "image/webp",
+]);
+
+/** Extensão -> mime, para quando o navegador não informa o tipo do arquivo. */
+const NOMINEE_IMAGE_MIME_BY_FILE_EXTENSION: Record<string, string> = {
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".webp": "image/webp",
+};
+
+/**
+ * Resolve o mime de um upload de figurinha pelo tipo informado ou pela
+ * extensão do nome do arquivo. Retorna null se o formato não é aceito.
+ */
+function resolveNomineeImageMimeType(file: File): string | null {
+  if (ACCEPTED_NOMINEE_IMAGE_MIME_TYPES.has(file.type)) return file.type;
+  const dotIndex = file.name.lastIndexOf(".");
+  if (dotIndex < 0) return null;
+  return NOMINEE_IMAGE_MIME_BY_FILE_EXTENSION[file.name.slice(dotIndex).toLowerCase()] ?? null;
+}
+
+/**
+ * Converte o arquivo enviado para data URL (base64) gravável direto em
+ * `nominees.image_url` — upload no banco, sem bucket nem storage novo.
+ * Retorna a mensagem de erro, ou null quando o upload foi aceito.
+ */
+async function nomineeImageDataUrlFromUpload(
+  file: File,
+): Promise<{ imageDataUrl: string } | { errorMessage: string }> {
+  if (file.size > MAX_NOMINEE_IMAGE_UPLOAD_BYTES) {
+    return {
+      errorMessage:
+        "Arquivo muito grande: máximo de 4 MB. Figurinhas do WhatsApp (.webp) costumam ter menos de 300 KB.",
+    };
+  }
+  const mimeType = resolveNomineeImageMimeType(file);
+  if (!mimeType) {
+    return {
+      errorMessage:
+        "Formato não aceito. Envie .webp (figurinha do WhatsApp), .gif, .png, .jpg, .svg ou .avif.",
+    };
+  }
+  const imageBytesBase64 = Buffer.from(await file.arrayBuffer()).toString("base64");
+  return { imageDataUrl: `data:${mimeType};base64,${imageBytesBase64}` };
 }
 
 /**
@@ -58,21 +118,32 @@ export async function voteForNominee(
 export async function createNominee(formData: FormData): Promise<ActionResult> {
   const title = text(formData, "title");
   const author = text(formData, "author") || "Anônimo";
-  const imageUrl = text(formData, "imageUrl");
+  let imageUrl = text(formData, "imageUrl");
   const categoryId = text(formData, "categoryId");
 
   if (title.length < 2) return { ok: false, message: "Dê um nome à figurinha." };
   if (!categoryId) return { ok: false, message: "Escolha uma categoria." };
 
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(imageUrl);
-    if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error();
-  } catch {
-    return {
-      ok: false,
-      message: "Cole uma URL válida de imagem ou GIF (http/https).",
-    };
+  // Upload direto (arquivo do celular/PC -> banco) tem prioridade sobre a URL.
+  const uploadedStickerFile = formData.get("stickerFile");
+  if (uploadedStickerFile instanceof File && uploadedStickerFile.size > 0) {
+    const uploadResult = await nomineeImageDataUrlFromUpload(uploadedStickerFile);
+    if ("errorMessage" in uploadResult) {
+      return { ok: false, message: uploadResult.errorMessage };
+    }
+    imageUrl = uploadResult.imageDataUrl;
+  } else {
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(imageUrl);
+      if (!["http:", "https:"].includes(parsedUrl.protocol)) throw new Error();
+    } catch {
+      return {
+        ok: false,
+        message:
+          "Envie o arquivo da figurinha ou do GIF, ou cole uma URL válida de imagem (http/https).",
+      };
+    }
   }
 
   const category = await getCategoryById(categoryId);
@@ -92,6 +163,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   return {
     ok: true,
     message: `“${title}” entrou em ${category.name}. Agora é só pedir votos!`,
+    slug: category.slug,
   };
 }
 
@@ -106,7 +178,13 @@ export async function createCategory(
     return { ok: false, message: "O nome da categoria precisa de 3+ letras." };
   }
 
-  const slug = uniqueSlug(slugify(name), await listCategorySlugs());
+  // "nova" é a rota fixa /categorias/nova (criar categoria): uma categoria
+  // chamada "Nova" vira "nova-2" para não ficar escondida atrás dela.
+  const RESERVED_CATEGORY_SLUGS = ["nova"];
+  const slug = uniqueSlug(slugify(name), [
+    ...(await listCategorySlugs()),
+    ...RESERVED_CATEGORY_SLUGS,
+  ]);
 
   await insertCategory({
     id: randomUUID(),
@@ -117,5 +195,5 @@ export async function createCategory(
     createdAt: new Date().toISOString(),
   });
   revalidatePath("/", "layout");
-  return { ok: true, message: `Categoria “${name}” criada!` };
+  return { ok: true, message: `Categoria “${name}” criada!`, slug };
 }

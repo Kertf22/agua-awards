@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { voteForNominee } from "@/app/actions";
+import { Droplet } from "./Droplet";
 
 export function VoteButton({
   nomineeId,
@@ -29,27 +30,30 @@ export function VoteButton({
   const label = pending
     ? "Votando…"
     : voted
-      ? "✓ Seu voto"
+      ? "Seu voto"
       : hasVotedElsewhere
         ? "Trocar meu voto"
-        : "Votar";
+        : "Votar nesta";
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
       <button
         type="button"
         onClick={handleVote}
         disabled={pending || voted}
         className={
           voted
-            ? "w-full cursor-default rounded-full bg-aqua px-4 py-2 text-sm font-bold text-ink"
-            : "w-full rounded-full bg-gold px-4 py-2 text-sm font-bold text-ink transition hover:bg-aqua disabled:opacity-60"
+            ? "flex w-full cursor-default items-center justify-center gap-1.5 rounded-full border border-coral/50 bg-coral/10 px-4 py-2.5 text-sm font-semibold text-coral-ink"
+            : hasVotedElsewhere
+              ? "w-full rounded-full border border-ink/20 px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:opacity-60"
+              : "w-full rounded-full bg-abyss px-4 py-2.5 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:opacity-60"
         }
       >
+        {voted ? <Droplet className="size-3.5 text-coral" /> : null}
         {label}
       </button>
       {notice ? (
-        <span role="status" className="text-center text-xs text-cream/70">
+        <span role="status" className="text-center text-xs text-faded">
           {notice}
         </span>
       ) : null}

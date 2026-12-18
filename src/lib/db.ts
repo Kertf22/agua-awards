@@ -302,6 +302,8 @@ export function uniqueSlug(base: string, taken: string[]): string {
 }
 
 export function detectKind(imageUrl: string): "gif" | "image" {
+  // Upload de arquivo é gravado como data URL (ex.: "data:image/gif;base64,…")
+  if (imageUrl.startsWith("data:image/gif")) return "gif";
   try {
     const pathname = new URL(imageUrl).pathname.toLowerCase();
     return pathname.endsWith(".gif") ? "gif" : "image";

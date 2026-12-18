@@ -1,7 +1,6 @@
 import type { Nominee } from "@/lib/types";
+import { Droplet } from "./Droplet";
 import { VoteButton } from "./VoteButton";
-
-const MEDALS = ["🥇", "🥈", "🥉"];
 
 export function NomineeCard({
   nominee,
@@ -23,45 +22,65 @@ export function NomineeCard({
 
   return (
     <article
-      className={`pop-in overflow-hidden rounded-3xl border bg-card ${
-        voted ? "border-aqua shadow-[0_0_0_2px_var(--color-aqua)]" : "border-white/10"
+      className={`reveal group overflow-hidden rounded-[28px] border bg-card transition duration-300 ${
+        voted
+          ? "border-coral/60 shadow-[0_0_0_3px_rgba(255,90,60,0.12)]"
+          : "border-ink/10 hover:border-water/50 hover:shadow-[0_18px_40px_-28px_rgba(3,33,43,0.5)]"
       }`}
     >
-      <div className="relative aspect-square bg-deep">
+      <div className="relative aspect-square overflow-hidden bg-foam">
         {/* img puro (e não next/image): aceita GIF/imagem de qualquer URL */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={nominee.imageUrl}
           alt={`Figurinha ${nominee.title}`}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
           loading="lazy"
         />
-        <span className="absolute left-3 top-3 rounded-full bg-ink/85 px-2.5 py-1 text-xs font-bold text-gold">
-          {MEDALS[rank - 1] ?? `${rank}º`} · {rank}º lugar
+        <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-abyss/85 px-2.5 py-1 font-mono text-xs font-medium text-foam backdrop-blur-sm">
+          <Droplet
+            className={`size-3.5 ${rank === 1 ? "text-coral" : "text-aqua"}`}
+          />
+          {String(rank).padStart(2, "0")}º
         </span>
-        <span className="absolute right-3 top-3 rounded-full bg-ink/85 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-cream/90">
+        <span className="absolute right-3 top-3 rounded-full bg-foam/90 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-ink backdrop-blur-sm">
           {nominee.kind === "gif" ? "GIF" : "Imagem"}
         </span>
+        {voted ? (
+          <span className="absolute bottom-3 right-3 flex -rotate-2 items-center gap-1.5 rounded-full bg-coral px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white shadow-lg">
+            <Droplet className="size-3.5 text-white" />
+            Seu voto
+          </span>
+        ) : null}
       </div>
 
-      <div className="space-y-3 p-4">
+      <div className="space-y-4 p-5">
         <div>
-          <h3 className="font-display text-lg font-bold leading-tight text-cream">
+          <h3 className="font-display text-lg font-semibold leading-snug tracking-tight">
             {nominee.title}
           </h3>
-          <p className="text-sm text-cream/60">por {nominee.author}</p>
+          <p className="mt-1 text-sm text-faded">por {nominee.author}</p>
         </div>
 
         <div>
-          <div className="flex items-baseline justify-between text-sm">
-            <span className="font-bold text-gold">
-              🗳️ {nominee.votes} {nominee.votes === 1 ? "voto" : "votos"}
+          <div className="flex items-baseline justify-between">
+            <span className="font-mono text-sm font-semibold tabular-nums">
+              {nominee.votes}{" "}
+              <span className="font-normal text-faded">
+                {nominee.votes === 1 ? "voto" : "votos"}
+              </span>
             </span>
-            <span className="text-cream/60">{pct}% da categoria</span>
+            <span className="font-mono text-xs tabular-nums text-faded">
+              {pct}% da categoria
+            </span>
           </div>
-          <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-foam">
             <div
-              className="h-full rounded-full bg-gold transition-all"
+              className={`h-full rounded-full transition-[width] duration-500 ${
+                voted
+                  ? "bg-coral"
+                  : "bg-gradient-to-r from-water to-aqua"
+              }`}
               style={{ width: `${pct}%` }}
             />
           </div>

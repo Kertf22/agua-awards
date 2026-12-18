@@ -1,37 +1,53 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createCategory, createNominee } from "@/app/actions";
 import type { Category } from "@/lib/types";
+import { Droplet } from "./Droplet";
 
 const inputClass =
-  "w-full rounded-xl border border-white/15 bg-deep px-3 py-2.5 text-cream placeholder:text-cream/35 focus:border-gold focus:outline-none";
+  "w-full rounded-xl border border-ink/15 bg-foam/60 px-3.5 py-2.5 text-sm text-ink placeholder:text-faded/70 transition focus:border-water focus:bg-white focus:outline-none focus:ring-2 focus:ring-water/20";
+const labelClass = "mb-1.5 block text-sm font-semibold text-ink/80";
 
 function ResultMessage({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-gold">
+    <p
+      role="status"
+      className="flex items-start gap-2 rounded-xl bg-water/10 px-3.5 py-2.5 text-sm font-medium text-water-dark"
+    >
+      <Droplet className="mt-0.5 size-4 shrink-0 text-water" />
       {message}
     </p>
   );
 }
 
-export function SubmitNomineeForm({ categories }: { categories: Category[] }) {
+export function SubmitNomineeForm({
+  categories,
+  defaultCategoryId,
+}: {
+  categories: Category[];
+  /** Pré-seleciona a categoria (ex.: veio de /enviar?categoria=slug). */
+  defaultCategoryId?: string;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<string | null>(null);
+  const [resultHref, setResultHref] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState("");
   const [previewError, setPreviewError] = useState(false);
   const isGif = imageUrl.toLowerCase().split("?")[0].endsWith(".gif");
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
+    const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
     startTransition(async () => {
       const res = await createNominee(formData);
       setResult(res.message);
+      setResultHref(res.ok && res.slug ? `/categorias/${res.slug}` : null);
       if (res.ok) {
         form.reset();
         setImageUrl("");
@@ -44,19 +60,30 @@ export function SubmitNomineeForm({ categories }: { categories: Category[] }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="title" className="mb-1 block text-sm font-bold">
+        <label htmlFor="title" className={labelClass}>
           Nome da figurinha *
         </label>
-        <input id="title" name="title" required placeholder="Ex.: Gato julgando" className={inputClass} />
+        <input
+          id="title"
+          name="title"
+          required
+          placeholder="Ex.: Gato julgando"
+          className={inputClass}
+        />
       </div>
       <div>
-        <label htmlFor="author" className="mb-1 block text-sm font-bold">
+        <label htmlFor="author" className={labelClass}>
           Seu nome (autor)
         </label>
-        <input id="author" name="author" placeholder="Ex.: Marina" className={inputClass} />
+        <input
+          id="author"
+          name="author"
+          placeholder="Ex.: Marina"
+          className={inputClass}
+        />
       </div>
       <div>
-        <label htmlFor="imageUrl" className="mb-1 block text-sm font-bold">
+        <label htmlFor="imageUrl" className={labelClass}>
           URL da imagem ou GIF *
         </label>
         <input
@@ -72,16 +99,16 @@ export function SubmitNomineeForm({ categories }: { categories: Category[] }) {
             setPreviewError(false);
           }}
         />
-        <p className="mt-1 text-xs text-cream/55">
-          Aceita imagem (.png, .jpg, .webp, .svg…) ou GIF animado (.gif). Cole o
-          link direto do arquivo.
+        <p className="mt-1.5 text-xs leading-relaxed text-faded">
+          Imagem (.png, .jpg, .webp, .svg…) ou GIF (.gif). Cole o link direto
+          do arquivo.
         </p>
       </div>
 
       {imageUrl ? (
-        <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-deep p-3">
+        <div className="flex items-center gap-4 rounded-2xl border border-ink/10 bg-foam/70 p-3">
           {previewError ? (
-            <span className="grid size-20 shrink-0 place-items-center rounded-xl bg-white/10 text-xs text-cream/60">
+            <span className="grid size-20 shrink-0 place-items-center rounded-xl bg-white font-mono text-[10px] uppercase tracking-wide text-faded">
               sem prévia
             </span>
           ) : (
@@ -89,41 +116,58 @@ export function SubmitNomineeForm({ categories }: { categories: Category[] }) {
             <img
               src={imageUrl}
               alt="Prévia da figurinha"
-              className="size-20 shrink-0 rounded-xl object-cover"
+              className="size-20 shrink-0 rounded-xl border border-ink/5 object-cover"
               onError={() => setPreviewError(true)}
             />
           )}
-          <p className="text-sm text-cream/70">
+          <p className="text-sm text-faded">
             Tipo detectado:{" "}
-            <strong className="text-gold">{isGif ? "GIF 🎬" : "Imagem 🖼️"}</strong>
+            <strong className="font-semibold text-water-dark">
+              {isGif ? "GIF" : "Imagem"}
+            </strong>
             {previewError ? " — confira se a URL é direta." : ""}
           </p>
         </div>
       ) : null}
 
       <div>
-        <label htmlFor="categoryId" className="mb-1 block text-sm font-bold">
+        <label htmlFor="categoryId" className={labelClass}>
           Categoria *
         </label>
-        <select id="categoryId" name="categoryId" required defaultValue="" className={inputClass}>
+        <select
+          id="categoryId"
+          name="categoryId"
+          required
+          defaultValue={defaultCategoryId ?? ""}
+          className={inputClass}
+        >
           <option value="" disabled>
             Escolha uma categoria…
           </option>
           {categories.map((c) => (
-            <option key={c.id} value={c.id} className="bg-deep">
-              {c.emoji} {c.name}
+            <option key={c.id} value={c.id}>
+              {c.name}
             </option>
           ))}
         </select>
       </div>
 
       <ResultMessage message={result} />
+      {resultHref ? (
+        <Link
+          href={resultHref}
+          className="inline-flex items-center gap-1 text-sm font-semibold text-water-dark underline underline-offset-4 transition hover:text-water"
+        >
+          Ver a categoria →
+        </Link>
+      ) : null}
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-full bg-gold px-6 py-3 font-bold text-ink transition hover:bg-aqua disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-abyss px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:opacity-60"
       >
-        {pending ? "Enviando…" : "Enviar figurinha 🏆"}
+        <Droplet className="size-4 text-aqua" />
+        {pending ? "Enviando…" : "Enviar figurinha"}
       </button>
     </form>
   );
@@ -136,14 +180,17 @@ export function CreateCategoryForm() {
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
+    const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
     startTransition(async () => {
       const res = await createCategory(formData);
       setResult(res.message);
       if (res.ok) {
         form.reset();
-        router.refresh();
+        // Categoria criada: vai direto pra página dela, onde dá pra
+        // enviar a primeira figurinha já com a categoria pré-selecionada.
+        if (res.slug) router.push(`/categorias/${res.slug}`);
+        else router.refresh();
       }
     });
   }
@@ -151,19 +198,31 @@ export function CreateCategoryForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label htmlFor="catName" className="mb-1 block text-sm font-bold">
+        <label htmlFor="catName" className={labelClass}>
           Nome da categoria *
         </label>
-        <input id="catName" name="name" required placeholder="Ex.: Pior Figurinha" className={inputClass} />
+        <input
+          id="catName"
+          name="name"
+          required
+          placeholder="Ex.: Pior Figurinha"
+          className={inputClass}
+        />
       </div>
       <div>
-        <label htmlFor="catEmoji" className="mb-1 block text-sm font-bold">
+        <label htmlFor="catEmoji" className={labelClass}>
           Emoji
         </label>
-        <input id="catEmoji" name="emoji" placeholder="🏆" maxLength={4} className={inputClass} />
+        <input
+          id="catEmoji"
+          name="emoji"
+          placeholder="🏆"
+          maxLength={4}
+          className={inputClass}
+        />
       </div>
       <div>
-        <label htmlFor="catDescription" className="mb-1 block text-sm font-bold">
+        <label htmlFor="catDescription" className={labelClass}>
           Descrição
         </label>
         <textarea
@@ -178,7 +237,7 @@ export function CreateCategoryForm() {
       <button
         type="submit"
         disabled={pending}
-        className="w-full rounded-full border border-gold px-6 py-3 font-bold text-gold transition hover:bg-gold hover:text-ink disabled:opacity-60"
+        className="w-full rounded-full border border-ink/20 px-6 py-3 text-sm font-semibold text-ink transition hover:border-water hover:text-water-dark disabled:opacity-60"
       >
         {pending ? "Criando…" : "Criar categoria"}
       </button>

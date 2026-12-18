@@ -1,61 +1,105 @@
 @import "tailwindcss";
 
+/*
+ * Sistema visual — "gota d'água"
+ * Espuma clara + água profunda + ciano vivo. Coral só para o voto.
+ * A gota é o fio condutor: logo, herói, ranking e estado de voto.
+ */
 :root {
-  --background: #07131f;
-  --foreground: #fff6e0;
+  --background: #eef8f6;
+  --foreground: #06262f;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-ink: #07131f;
-  --color-deep: #0a2233;
-  --color-surface: #0e2c44;
-  --color-card: #102f4a;
-  --color-gold: #ffc531;
-  --color-aqua: #2dd4bf;
-  --color-coral: #ff6b6b;
-  --color-cream: #fff6e0;
-  --font-sans: var(--font-body);
-  --font-display: var(--font-display);
+  --color-foam: #eef8f6;
+  --color-card: #ffffff;
+  --color-abyss: #03212b;
+  --color-deep: #063543;
+  --color-lagoon: #0a4f61;
+  --color-ink: #06262f;
+  --color-faded: #54717a;
+  --color-water: #12b5c9;
+  --color-water-dark: #0a7d8e;
+  --color-aqua: #6fe9dc;
+  --color-coral: #ff5a3c;
+  --color-coral-ink: #b82c12;
+  --font-sans: var(--font-instrument);
+  --font-display: var(--font-unbounded);
+  --font-mono: var(--font-jetbrains);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-body), system-ui, sans-serif;
+  font-family: var(--font-instrument), system-ui, sans-serif;
 }
 
-/* bolhas subindo — atmosfera "água" sem imagem externa */
-@keyframes rise {
-  0% {
-    transform: translateY(0);
-    opacity: 0;
-  }
-  10% {
-    opacity: 0.7;
-  }
-  100% {
-    transform: translateY(-110vh);
-    opacity: 0;
-  }
+::selection {
+  background: var(--color-water);
+  color: #ffffff;
 }
 
-.bubble {
-  animation: rise linear infinite;
+/* Fundo do painel de água profunda: luzes subaquáticas, sem imagem externa */
+.hero-water {
+  background:
+    radial-gradient(55% 75% at 82% 18%, rgba(111, 233, 220, 0.26), transparent 62%),
+    radial-gradient(50% 65% at 8% 96%, rgba(18, 181, 201, 0.34), transparent 68%),
+    linear-gradient(155deg, #03212b 0%, #063543 52%, #0a4f61 100%);
 }
 
-@keyframes pop-in {
+@keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.99);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
-.pop-in {
-  animation: pop-in 0.5s ease both;
+.reveal {
+  animation: rise-in 0.55s ease both;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-4deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(3deg);
+  }
+}
+
+.float {
+  animation: float 6.5s ease-in-out infinite;
+}
+
+@keyframes ripple {
+  0% {
+    transform: scale(0.74);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+.ripple {
+  animation: ripple 4.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal,
+  .float,
+  .ripple {
+    animation: none;
+  }
+  .ripple {
+    opacity: 0.25;
+  }
 }

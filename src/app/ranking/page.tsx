@@ -1,7 +1,8 @@
 import Link from "next/link";
+import { Droplet } from "@/components/Droplet";
+import { RankingList } from "@/components/RankingList";
 import { readDatabase, rankNominees } from "@/lib/db";
 import { readVoteMap } from "@/lib/votes";
-import { RankingList } from "@/components/RankingList";
 
 export const instant = false;
 
@@ -14,32 +15,51 @@ export default async function RankingPage() {
   const totalVotes = db.nominees.reduce((sum, n) => sum + n.votes, 0);
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-      <header className="pop-in py-10">
-        <p className="text-sm font-bold uppercase tracking-[0.25em] text-aqua">
-          🏁 Classificação
-        </p>
-        <h1 className="mt-3 font-display text-4xl font-extrabold tracking-tight sm:text-6xl">
-          Ranking geral
-        </h1>
-        <p className="mt-3 max-w-2xl text-lg text-cream/70">
-          Todas as figurinhas de todas as categorias, ordenadas por votos.{" "}
-          {totalVotes} votos no total.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
+      <section className="reveal relative overflow-hidden rounded-[32px] bg-abyss text-foam">
+        <div aria-hidden className="hero-water absolute inset-0" />
+        <Droplet
+          aria-hidden
+          className="pointer-events-none absolute -right-8 -top-8 size-56 rotate-12 text-aqua/10 sm:size-72"
+        />
+        <div className="relative px-6 py-10 sm:px-10 sm:py-12">
+          <p className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.22em] text-aqua">
+            <Droplet className="size-3.5" />
+            Classificação geral
+          </p>
+          <h1 className="mt-4 font-display text-3xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-5xl">
+            Ranking geral
+          </h1>
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-foam/75 sm:text-lg">
+            Todas as figurinhas, todas as categorias, ordenadas por votos.{" "}
+            <span className="font-mono text-sm text-aqua">
+              {totalVotes} votos no total.
+            </span>
+          </p>
+        </div>
+      </section>
 
-      <RankingList
-        nominees={overall}
-        categoriesById={categoriesById}
-        showCategory
-        votedNomineeIds={votedIds}
-      />
+      <div className="mt-8 rounded-[28px] border border-ink/10 bg-card p-5 sm:p-7">
+        <RankingList
+          nominees={overall}
+          categoriesById={categoriesById}
+          showCategory
+          votedNomineeIds={votedIds}
+          emptyAction={
+            db.categories.length === 0
+              ? { href: "/categorias/nova", label: "Crie a primeira categoria" }
+              : undefined
+          }
+        />
+      </div>
 
-      <section className="mt-12">
-        <h2 className="font-display text-3xl font-extrabold">
-          Pódio por categoria <span className="text-gold">👑</span>
+      {db.categories.length > 0 ? (
+      <section className="mt-14">
+        <h2 className="flex items-center gap-2.5 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+          <Droplet className="size-7 text-water" />
+          Pódio por categoria
         </h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid gap-5 md:grid-cols-2">
           {db.categories.map((category) => {
             const top3 = rankNominees(
               db.nominees.filter((n) => n.categoryId === category.id),
@@ -47,15 +67,21 @@ export default async function RankingPage() {
             return (
               <article
                 key={category.id}
-                className="rounded-3xl border border-white/10 bg-card p-5"
+                className="rounded-[28px] border border-ink/10 bg-card p-5 sm:p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="font-display text-xl font-extrabold">
-                    {category.emoji} {category.name}
+                  <h3 className="flex items-center gap-2.5 font-display text-lg font-semibold tracking-tight">
+                    <span
+                      aria-hidden
+                      className="grid size-9 place-items-center rounded-2xl bg-foam text-lg"
+                    >
+                      {category.emoji}
+                    </span>
+                    {category.name}
                   </h3>
                   <Link
                     href={`/categorias/${category.slug}`}
-                    className="shrink-0 rounded-full bg-gold px-3 py-1 text-xs font-bold text-ink hover:bg-aqua"
+                    className="shrink-0 rounded-full bg-abyss px-4 py-1.5 text-xs font-semibold text-foam transition hover:bg-water-dark"
                   >
                     Votar →
                   </Link>
@@ -68,6 +94,7 @@ export default async function RankingPage() {
           })}
         </div>
       </section>
+      ) : null}
     </div>
   );
 }
