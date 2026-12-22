@@ -1,0 +1,55 @@
+// Run only against an isolated, disposable PostgreSQL cluster, never DATABASE_URL.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import pg from 'pg';
+import { cleanCategoryName, normalizeParticipantPhone } from '../src/lib/participation.ts';
+
+const dir = mkdtempSync(join(tmpdir(), 'agua-pg-'));
+const data = join(dir, 'db');
+const database = new pg.Pool({ host: dir, port: 5432, database: 'postgres', user: 'tester', ssl: false });
+let started = false;
+try {
+  execFileSync('initdb', ['-D', data, '-U', 'tester', '--auth=trust', '-E', 'UTF8', '--locale=C']);
+  execFileSync('pg_ctl', ['-D', data, '-l', join(dir, 'server.log'), '-o', `-h '' -k '${dir}' -p 5432`, '-w', 'start']);
+  started = true;
+  const sql = readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8');
+  await database.query(sql);
+  await database.query(sql);
+  const phone = normalizeParticipantPhone('(11) 91234-5678');
+  assert.equal(phone, '+5511912345678');
+  assert.equal(normalizeParticipantPhone('55 11 91234 5678'), phone);
+  assert.equal(normalizeParticipantPhone('abcd'), null);
+  await database.query(`INSERT INTO users(id,name,name_key,phone) VALUES ('p','Ana','ana',$1),('q','Ana','ana','+5521912345678')`, [phone]);
+  await assert.rejects(database.query(`INSERT INTO users(id,name,name_key,phone) VALUES ('r','Bia','bia',$1)`, [phone]), { constraint: 'users_phone_idx' });
+  await database.query(`INSERT INTO seasons (id,name,active) VALUES ('s','2026',true),('t','2027',false)`);
+  const category = (id, name, creator = 'p', season = 's') => database.query(`INSERT INTO categories(id,season_id,slug,name,created_by) VALUES ($1,$2,$1,$3,$4) RETURNING clean_name`, [id, season, name, creator]);
+  const name = 'Fráse do Ano!! 🏆';
+  const key = (await category('one', name)).rows[0].clean_name;
+  assert.equal(key, 'frasedoano');
+  assert.equal(key, cleanCategoryName(name));
+  await assert.rejects(category('two','FRASE-doAno','q'), { constraint: 'categories_season_clean_name_idx' });
+  await assert.rejects(category('bad','!!!'), { constraint: 'category_clean_name_required' });
+  await category('two','Melhores fotos');
+  await assert.rejects(database.query(`UPDATE categories SET name='frasedoano' WHERE id='two'`), { constraint: 'categories_season_clean_name_idx' });
+  await database.query(`UPDATE categories SET name='Melhores fotos 2!' WHERE id='two'`);
+  assert.equal((await database.query(`SELECT clean_name FROM categories WHERE id='two'`)).rows[0].clean_name, 'melhoresfotos2');
+  async function race(jobs, expected, constraint) {
+    const results = await Promise.allSettled(jobs);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, expected);
+    for (const result of results) if (result.status === 'rejected') assert.equal(result.reason.constraint, constraint);
+  }
+  await race(Array.from({ length: 6 }, (_, i) => category(`c${i}`, `Categoria ${i}`)), 1, 'category_creator_limit');
+  await category('new', name, 'p', 't');
+  const nominate = (id, user = 'p', categoryId = 'one') => database.query(`INSERT INTO nominees(id,category_id,title,image_url,kind,created_by) VALUES ($1,$2,'teste','','image',$3)`, [id,categoryId,user]);
+  await race(Array.from({ length: 7 }, (_, i) => nominate(`n${i}`)), 3, 'nominee_creator_limit');
+  await nominate('another-person', 'q');
+  await nominate('another-category', 'p', 'two');
+  console.log('OK: telefone, chave normalizada, duplicatas, edições, limites concorrentes e temporadas.');
+} finally {
+  await database.end();
+  if (started) execFileSync('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);
+  rmSync(dir, { recursive: true, force: true });
+}

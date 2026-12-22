@@ -62,3 +62,67 @@ CREATE TABLE IF NOT EXISTS user_votes (
   score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5),
   PRIMARY KEY (user_id, nominee_id)
 );
+
+ALTER TABLE user_votes ADD COLUMN IF NOT EXISTS score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    WHERE c.conrelid = 'user_votes'::regclass AND c.contype = 'p'
+      AND pg_get_constraintdef(c.oid) = 'PRIMARY KEY (user_id, nominee_id)'
+  ) THEN
+    ALTER TABLE user_votes DROP CONSTRAINT IF EXISTS user_votes_pkey;
+    ALTER TABLE user_votes ADD PRIMARY KEY (user_id, nominee_id);
+  END IF;
+END $$;
+
+-- Old accounts stay addressable by their existing sessions. Never link on name alone.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT
+  CHECK (phone ~ '^[+][1-9][0-9]{7,14}$');
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='users'::regclass AND conname='participant_phone_required') THEN
+    -- Preserve old accounts until they complete registration using an existing session.
+    ALTER TABLE users ADD CONSTRAINT participant_phone_required CHECK (phone IS NOT NULL) NOT VALID;
+  END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS users_phone_idx ON users(phone);
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_name_key_key;
+
+-- Keep this expression synchronized with cleanCategoryName in src/lib/participation.ts.
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS clean_name TEXT GENERATED ALWAYS AS (
+  lower(regexp_replace(normalize(name, NFD) COLLATE "C", '[^A-Za-z0-9]', '', 'g'))
+) STORED CONSTRAINT category_clean_name_required CHECK (clean_name <> '');
+CREATE UNIQUE INDEX IF NOT EXISTS categories_season_clean_name_idx ON categories(season_id, clean_name);
+CREATE INDEX IF NOT EXISTS categories_creator_idx ON categories(season_id, created_by);
+CREATE INDEX IF NOT EXISTS nominees_creator_idx ON nominees(category_id, created_by);
+
+-- Serialize competing submissions by the same participant, including different clients.
+CREATE OR REPLACE FUNCTION enforce_submission_limit() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.created_by IS NULL OR NOT EXISTS (
+    SELECT 1 FROM users WHERE id=NEW.created_by AND phone IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Participant required' USING ERRCODE='23514', CONSTRAINT='participant_required';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.created_by, 1));
+  IF TG_TABLE_NAME = 'categories' THEN
+    IF (SELECT count(*) FROM categories WHERE season_id=NEW.season_id
+        AND created_by=NEW.created_by AND id<>NEW.id) >= 3 THEN
+      RAISE EXCEPTION 'Category limit' USING ERRCODE='23514', CONSTRAINT='category_creator_limit';
+    END IF;
+  ELSE
+    IF (SELECT count(*) FROM nominees WHERE category_id=NEW.category_id
+        AND created_by=NEW.created_by AND id<>NEW.id) >= 3 THEN
+      RAISE EXCEPTION 'Nomination limit' USING ERRCODE='23514', CONSTRAINT='nominee_creator_limit';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER category_creator_limit
+  BEFORE INSERT OR UPDATE OF created_by, season_id ON categories
+  FOR EACH ROW EXECUTE FUNCTION enforce_submission_limit();
+CREATE OR REPLACE TRIGGER nominee_creator_limit
+  BEFORE INSERT OR UPDATE OF created_by, category_id ON nominees
+  FOR EACH ROW EXECUTE FUNCTION enforce_submission_limit();
