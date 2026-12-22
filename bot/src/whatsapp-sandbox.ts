@@ -1,4 +1,5 @@
-import { createPingQueue } from "./ping-queue.ts";
+import { createCommandQueue } from "./command-queue.ts";
+import { parseAwardCommand } from "./award-commands.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { generateMessageIDV2, type BinaryNode, type WASocket, type WAMessage } from "baileys";
@@ -44,7 +45,7 @@ async function sendWithAck(socket: WASocket, group: string, content: Parameters<
 export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined) {
   const group = testGroupJid(main, candidate);
   const capture = createGroupInbox(db, group);
-  const queue = createPingQueue(db, group);
+  const queue = createCommandQueue(db, group);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
   return {
@@ -53,16 +54,20 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
     startWorker(socket: WASocket) {
       return queue.connect({
         verify: () => verifyTestGroup(socket, group),
+        async reply(key, original, text) {
+          await sendWithAck(socket, group, { text }, { key, message: { conversation: original } });
+          console.log("Meu only · resposta confirmada pelo servidor");
+        },
         async react(key, text) {
           await sendWithAck(socket, group, { react: { key, text } });
           console.log(`Meu only · reação ${text} confirmada pelo servidor`);
         },
       });
     },
-    async sendPing(socket: WASocket) {
+    async sendCommand(socket: WASocket, command: NonNullable<ReturnType<typeof parseAwardCommand>>) {
       await verifyTestGroup(socket, group);
-      await sendWithAck(socket, group, { text: "!agua ping" });
-      return "Ping enviado ao Meu only. Aguardando execução pela fila.";
+      await sendWithAck(socket, group, { text: `!agua ${command}` });
+      return "Comando enviado ao Meu only. Aguardando execução pela fila.";
     },
     verify: (socket: WASocket) => verifyTestGroup(socket, group),
     async run(socket: WASocket) {

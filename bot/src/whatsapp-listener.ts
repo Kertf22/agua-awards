@@ -1,3 +1,4 @@
+import { parseAwardCommand } from "./award-commands.ts";
 import { createInterface } from "node:readline";
 import { createWhatsappSandbox } from "./whatsapp-sandbox.ts";
 import { mkdirSync } from "node:fs";
@@ -25,14 +26,14 @@ const sandbox = group && process.argv.includes("--sandbox")
 let currentSocket: ReturnType<typeof makeWASocket> | undefined;
 if (sandbox && process.stdin.isTTY) {
   createInterface({ input: process.stdin, terminal: false }).on("line", async line => {
-    const command = line.trim();
-    if (command !== "teste" && command !== "ping") return;
+    const command = parseAwardCommand(`!agua ${line.trim()}`);
+    if (line.trim() !== "teste" && !command) return;
     if (!currentSocket) {
       console.log("Aguarde a conexão do WhatsApp.");
       return;
     }
     try {
-      console.log(command === "ping" ? await sandbox.sendPing(currentSocket) : await sandbox.run(currentSocket));
+      console.log(command ? await sandbox.sendCommand(currentSocket, command) : await sandbox.run(currentSocket));
     } catch {
       console.error("Teste inconclusivo: confira o grupo, a conexão e o ACK. Sem reenvio automático.");
     }
@@ -99,7 +100,7 @@ function connectWhatsApp() {
             if (closed) return;
             currentSocket = socket;
             void sandbox.startWorker(socket).catch(reportQueueFailure);
-            console.log("Sandbox ativa. Digite teste ou ping para validar o Meu only.");
+            console.log("Sandbox ativa. Digite teste, ping, categorias, indicacoes ou ranking para validar o Meu only.");
           } catch {
             if (currentSocket === socket) currentSocket = undefined;
             console.error("Sandbox desativada: não foi possível validar o Meu only.");

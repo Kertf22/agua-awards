@@ -37,16 +37,25 @@ Com o Next.js rodando e o esquema do PostgreSQL já inicializado, configure o me
 
 Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e expõe apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
 
-## Comando `!agua ping` (somente sandbox)
+## Comandos no Meu only (somente sandbox)
 
-Depois de “Sandbox ativa”, envie `!agua ping` no **Meu only** ou digite `ping` no terminal do listener para enviar uma vez. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
+Depois de “Sandbox ativa”, envie um comando no **Meu only** ou digite apenas o nome no terminal do listener (por exemplo, `categorias`).
 
-Apenas textos novos com o comando exato (sem distinguir maiúsculas e espaços nas pontas) entram na fila. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os pings do banco de testes.
+| WhatsApp | Comportamento |
+| --- | --- |
+| `!agua ping` | Valida as reações sem usar MCP. |
+| `!agua categorias` | Lista os nomes das categorias da temporada. |
+| `!agua indicacoes` ou `!agua indicações` | Lista os títulos das indicações. |
+| `!agua ranking` | Mostra a classificação se divulgada; antes disso, apenas um aviso. |
 
-Após reiniciar, o worker retoma pendentes e interrompidos. Uma interrupção entre ACK e persistência pode repetir uma reação; mensagens duplicadas não criam outro comando. Falhas finais não são reenviadas automaticamente. Para ver o histórico sem exibir conversas:
+As consultas dependem do servidor MCP local e não usam IA. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
+
+Apenas textos novos com o comando exato (sem distinguir maiúsculas e espaços nas pontas) entram na fila. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os comandos do banco de testes. A primeira inicialização migra o histórico da tabela `ping_commands` para `commands` sem reprocessar pings concluídos.
+
+Após reiniciar, o worker retoma pendentes e interrompidos. Uma interrupção entre ACK e persistência pode repetir uma reação; mensagens duplicadas não criam outro comando. Falhas finais não são reenviadas automaticamente. Se houve interrupção após o início do envio de texto, a fila registra `reply_uncertain` em vez de arriscar uma resposta duplicada. Para ver o histórico sem exibir conversas:
 
 ```sh
-sqlite3 -readonly data/test-messages.sqlite 'SELECT id,status,attempts,datetime(started_at,"unixepoch","localtime"),failure FROM ping_commands ORDER BY id DESC LIMIT 20;'
+sqlite3 -readonly data/test-messages.sqlite "SELECT id,command,status,attempts,datetime(started_at,'unixepoch','localtime'),failure FROM commands ORDER BY id DESC LIMIT 20;"
 ```
 
 ## Captura, logs e visualização

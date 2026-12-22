@@ -1,0 +1,60 @@
+import { connectAwardsMcp } from "./awards-mcp.ts";
+
+/** Only exact commands are eligible for dispatch; never forward arbitrary text to MCP. */
+export function parseAwardCommand(text: unknown) {
+  if (typeof text !== "string") return null;
+  switch (text.trim().toLowerCase()) {
+    case "!agua ping": return "ping";
+    case "!agua categorias": return "categorias";
+    case "!agua indicações":
+    case "!agua indicacoes": return "indicacoes";
+    case "!agua ranking": return "ranking";
+    default: return null;
+  }
+}
+
+type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping">;
+type AwardsClient = Awaited<ReturnType<typeof connectAwardsMcp>>;
+
+function formatList(title: string, rows: string[]) {
+  if (!rows.length) return `${title}\nNenhum registro na temporada ativa.`;
+  const lines = [title];
+  for (const [index, row] of rows.entries()) {
+    const line = `${index + 1}. ${row.replace(/\s+/gu, " ").trim()}`;
+    if (lines.join("\n").length + line.length > 3400) {
+      lines.push(`… mais ${rows.length - index} registro(s).`);
+      break;
+    }
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+
+/** Format only public fields, including a non-disclosure response for a closed ranking. */
+export async function formatAwardQuery(command: AwardQuery, client: Omit<AwardsClient, "close">) {
+  switch (command) {
+    case "categorias": {
+      const rows = await client.listCategories();
+      return formatList("*Categorias da temporada*", rows.map(row => `${row.emoji} ${row.name}`));
+    }
+    case "indicacoes": {
+      const rows = await client.listNominees();
+      return formatList("*Indicações da temporada*", rows.map(row => row.title));
+    }
+    case "ranking": {
+      const result = await client.getRankings();
+      if (!result.resultsVisible) return "🏆 O ranking desta temporada ainda não foi divulgado.";
+      return formatList("*Ranking da temporada*", result.rankings.map(row => `${row.title} — ${row.points} pts`));
+    }
+  }
+}
+
+/** Open a short-lived authenticated session only for commands that need MCP. */
+export async function queryAwards(command: AwardQuery) {
+  const client = await connectAwardsMcp(process.env.MCP_URL, process.env.MCP_ACCESS_TOKEN);
+  try {
+    return await formatAwardQuery(command, client);
+  } finally {
+    await client.close();
+  }
+}

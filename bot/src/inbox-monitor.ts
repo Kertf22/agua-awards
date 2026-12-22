@@ -53,16 +53,16 @@ function renderMetrics(now: number) {
 }
 
 let sandboxDb: DatabaseSync | undefined;
-function renderPingQueue() {
+function renderCommandQueue() {
   try {
     sandboxDb ??= new DatabaseSync("data/test-messages.sqlite", { readOnly: true });
     const row = sandboxDb.prepare(`SELECT
       count(*) FILTER (WHERE status='pending') AS pending,
       count(*) FILTER (WHERE status='processing') AS processing,
       count(*) FILTER (WHERE status='completed') AS completed,
-      count(*) FILTER (WHERE status='failed') AS failed FROM ping_commands`).get();
+      count(*) FILTER (WHERE status='failed') AS failed FROM commands`).get();
     if (!row) return;
-    return `Sandbox · ping  |  fila ${row.pending}  |  executando ${row.processing}  |  ${color(`OK ${row.completed}`, 32)}  |  ${color(`falhas ${row.failed}`, row.failed ? 31 : 90)}`;
+    return `Sandbox · comandos  |  fila ${row.pending}  |  executando ${row.processing}  |  ${color(`OK ${row.completed}`, 32)}  |  ${color(`falhas ${row.failed}`, row.failed ? 31 : 90)}`;
   } catch {
     return "Sandbox · fila indisponível";
   }
@@ -89,7 +89,7 @@ function renderInbox() {
   console.log(color("ÁGUA AWARDS  ·  SQLite  · ", 36), new Date().toLocaleTimeString("pt-BR"),
     showMessages ? color(" · PRÉVIAS ATIVAS", 33) : "");
   console.log(renderMetrics(Date.now()));
-  console.log(renderPingQueue());
+  console.log(renderCommandQueue());
   console.log(snapshot);
 }
 
