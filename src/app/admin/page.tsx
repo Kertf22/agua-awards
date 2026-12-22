@@ -17,7 +17,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     readDatabase(),
     getPool().query<{ id: string; name: string; active: boolean; categories: number; nominees: number; votes: number | null; results_at_local: string | null }>(`SELECT s.id, s.name, s.active, count(DISTINCT c.id)::int AS categories, count(n.id)::int AS nominees, CASE WHEN s.results_at <= now() THEN COALESCE(sum(n.votes), 0)::int END AS votes, to_char(s.results_at AT TIME ZONE 'America/Maceio', 'YYYY-MM-DD"T"HH24:MI') AS results_at_local FROM seasons s LEFT JOIN categories c ON c.season_id=s.id LEFT JOIN nominees n ON n.category_id=c.id GROUP BY s.id ORDER BY s.created_at DESC`),
   ]);
+  const { erro } = await searchParams;
   return <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
+    {erro && <p role="alert" className="text-coral-ink">{erro}</p>}
     <header className="flex items-center justify-between"><h1 className="page-title">Painel admin</h1><form action={logout}><button className={button}>Sair</button></form></header>
     <section className={`${card} space-y-4`}>
       <h2 className="text-2xl font-bold">Temporadas</h2>

@@ -1,5 +1,6 @@
 "use server";
 
+import { cleanCategoryName, participationError } from "@/lib/participation";
 import { notifyChange } from "@/lib/notify-change";
 import { randomUUID } from "node:crypto";
 import { UTApi } from "uploadthing/server";
@@ -7,6 +8,7 @@ import {
   applyVote,
   detectKind,
   getCategoryById,
+  getPool,
   insertCategory,
   insertNominee,
   listCategorySlugs,
@@ -66,7 +68,7 @@ function resolveNomineeImageMimeType(file: File): string | null {
  */
 async function nomineeImageDataUrlFromUpload(
   file: File,
-): Promise<{ imageDataUrl: string } | { errorMessage: string }> {
+): Promise<{ imageDataUrl: string; fileKey: string } | { errorMessage: string }> {
   if (file.size > MAX_NOMINEE_IMAGE_UPLOAD_BYTES) {
     return {
       errorMessage:
@@ -83,7 +85,7 @@ async function nomineeImageDataUrlFromUpload(
   try {
     const result = await new UTApi().uploadFiles(file);
     if (result.error || !result.data) throw new Error("Upload failed");
-    return { imageDataUrl: result.data.ufsUrl };
+    return { imageDataUrl: result.data.ufsUrl, fileKey: result.data.key };
   } catch {
     return { errorMessage: "Não foi possível enviar o arquivo. Tente novamente." };
   }
@@ -107,6 +109,11 @@ export async function voteForNominee(
   return { ok: true, message: "Voto registrado!" };
 }
 
+async function discardUpload(key: string) {
+  try { await new UTApi().deleteFiles(key); }
+  catch { console.error("Falha ao remover upload de indicação rejeitada."); }
+}
+
 export async function createNominee(formData: FormData): Promise<ActionResult> {
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
@@ -125,6 +132,11 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   if (title.length < 2) return { ok: false, message: isImage ? "Informe uma descrição para a imagem ou GIF." : "Informe o nome ou a frase da indicação." };
   if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   let imageUrl = "";
+  let uploadedKey: string | undefined;
+  const quota = await getPool().query(
+    "SELECT 1 FROM nominees WHERE category_id=$1 AND created_by=$2 OFFSET 2 LIMIT 1", [categoryId, user.id],
+  );
+  if (quota.rowCount) return { ok: false, message: "Você já enviou 3 indicações nesta categoria." };
 
   if (isImage) {
     const file = formData.get("stickerFile");
@@ -134,23 +146,34 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     const upload = await nomineeImageDataUrlFromUpload(file);
     if ("errorMessage" in upload) return { ok: false, message: upload.errorMessage };
     imageUrl = upload.imageDataUrl;
+    uploadedKey = upload.fileKey;
   }
 
   const kind = detectKind(imageUrl);
   const nomineeTitle = title;
 
-  const inserted = await insertNominee({
-    id: randomUUID(),
-    categoryId,
-    title: nomineeTitle,
-    author: user.name,
-    saidBy,
-    imageUrl,
-    kind,
-    votes: 0,
-    createdAt: new Date().toISOString(),
-  }, user.id, category.nomineeType);
-  if (!inserted) return { ok: false, message: "A categoria mudou. Atualize a página e tente novamente." };
+  try {
+    const inserted = await insertNominee({
+      id: randomUUID(),
+      categoryId,
+      title: nomineeTitle,
+      author: user.name,
+      saidBy,
+      imageUrl,
+      kind,
+      votes: 0,
+      createdAt: new Date().toISOString(),
+    }, user.id, category.nomineeType);
+    if (!inserted) {
+      if (uploadedKey) await discardUpload(uploadedKey);
+      return { ok: false, message: "A categoria mudou. Atualize a página e tente novamente." };
+    }
+  } catch (error) {
+    const message = participationError(error);
+    if (!message) throw error;
+    if (uploadedKey) await discardUpload(uploadedKey);
+    return { ok: false, message };
+  }
   notifyChange();
   return {
     ok: true,
@@ -172,6 +195,8 @@ export async function createCategory(
     return { ok: false, message: "Escolha o tipo de indicação da categoria." };
   }
 
+  const cleanName = cleanCategoryName(name);
+  if (!cleanName || name.length > 60) return { ok: false, message: "Use letras ou números e até 60 caracteres no nome." };
   if (name.length < 3) {
     return { ok: false, message: "O nome da categoria precisa de 3+ letras." };
   }
@@ -184,15 +209,22 @@ export async function createCategory(
     ...RESERVED_CATEGORY_SLUGS,
   ]);
 
-  await insertCategory({
-    id: randomUUID(),
-    slug,
-    name: name.slice(0, 60),
-    description: description.slice(0, 200),
-    emoji: emoji.slice(0, 8),
-    nomineeType,
-    createdAt: new Date().toISOString(),
-  }, user.id);
+  try {
+    await insertCategory({
+      id: randomUUID(),
+      slug,
+      name,
+      cleanName,
+      description: description.slice(0, 200),
+      emoji: emoji.slice(0, 8),
+      nomineeType,
+      createdAt: new Date().toISOString(),
+    }, user.id);
+  } catch (error) {
+    const message = participationError(error);
+    if (!message) throw error;
+    return { ok: false, message };
+  }
   notifyChange();
   return { ok: true, message: `Categoria “${name}” criada!`, slug };
 }

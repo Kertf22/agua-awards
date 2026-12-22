@@ -1,5 +1,7 @@
 "use server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { currentUser } from "@/lib/user";
+import { cleanCategoryName, participationError } from "@/lib/participation";
 import { redirect } from "next/navigation";
 import { notifyChange } from "@/lib/notify-change";
 import { endAdminSession, requireAdmin, startAdminSession } from "@/lib/admin";
@@ -47,13 +49,22 @@ export async function createSeason(data: FormData) {
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
   notifyChange();
 }
+function categoryFailure(error: unknown): never {
+  const reason = participationError(error);
+  if (!reason) throw error;
+  redirect(`/admin?erro=${encodeURIComponent(reason)}`);
+}
+
 export async function updateCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const id = field(data, "id"); const name = field(data, "name").slice(0, 60);
   if (name.length < 3) throw new Error("Nome inválido.");
   const nomineeType = field(data, "nomineeType");
   if (nomineeType !== "text" && nomineeType !== "image") return;
-  await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
+  if (!cleanCategoryName(name)) redirect("/admin?erro=Nome+inválido");
+  try {
+    await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
+  } catch (error) { categoryFailure(error); }
   notifyChange();
 }
 export async function addCategory(data: FormData) {
@@ -62,7 +73,12 @@ export async function addCategory(data: FormData) {
   const slug = `${slugify(name) || "categoria"}-${randomUUID().slice(0,8)}`;
   const nomineeType = field(data, "nomineeType");
   if (nomineeType !== "text" && nomineeType !== "image") return;
-  await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji, nominee_type) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5,$6)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆", nomineeType]);
+  const creator = await currentUser();
+  if (!creator) redirect("/");
+  if (!cleanCategoryName(name)) redirect("/admin?erro=Nome+inválido");
+  try {
+    await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji, nominee_type, created_by) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5,$6,$7)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆", nomineeType,creator.id]);
+  } catch (error) { categoryFailure(error); }
   notifyChange();
 }
 export async function deleteCategory(data: FormData) {

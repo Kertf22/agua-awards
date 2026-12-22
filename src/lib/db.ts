@@ -1,4 +1,7 @@
-import { Pool } from "pg";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { Pool, type PoolClient } from "pg";
+import { cleanCategoryName } from "./participation";
 import type {
   Category,
   Database,
@@ -13,6 +16,7 @@ type CategoryRow = {
   id: string;
   slug: string;
   name: string;
+  clean_name?: string;
   description: string;
   emoji: string;
   nominee_type: NomineeType;
@@ -52,77 +56,6 @@ export function getPool(): Pool {
   return globalForPool.__aguaAwardsPool;
 }
 
-const SCHEMA_SQL = `
-CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE);
-CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
-CREATE TABLE IF NOT EXISTS seasons (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  active BOOLEAN NOT NULL DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE seasons ADD COLUMN IF NOT EXISTS results_at TIMESTAMPTZ DEFAULT '2026-12-31T22:30:00-03:00';
-ALTER TABLE seasons ALTER COLUMN results_at DROP DEFAULT;
-CREATE UNIQUE INDEX IF NOT EXISTS seasons_one_active_idx ON seasons (active) WHERE active;
-CREATE TABLE IF NOT EXISTS categories (
-  id          TEXT PRIMARY KEY,
-  season_id   TEXT NOT NULL REFERENCES seasons(id),
-  slug        TEXT NOT NULL,
-  name        TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  emoji       TEXT NOT NULL DEFAULT '🏆',
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS categories_season_slug_idx ON categories (season_id, slug);
-CREATE TABLE IF NOT EXISTS nominees (
-  id          TEXT PRIMARY KEY,
-  category_id TEXT NOT NULL REFERENCES categories (id) ON DELETE CASCADE,
-  title       TEXT NOT NULL,
-  author      TEXT NOT NULL DEFAULT 'Anônimo',
-  image_url   TEXT NOT NULL,
-  kind        TEXT NOT NULL CHECK (kind IN ('gif', 'image')),
-  votes       INT NOT NULL DEFAULT 0 CHECK (votes >= 0),
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS nominees_category_idx ON nominees (category_id);
-CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
-ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT CHECK (nominee_type IN ('text', 'image'));
-UPDATE categories AS category
-SET nominee_type = CASE
-  WHEN EXISTS (
-    SELECT 1 FROM nominees
-    WHERE category_id = category.id AND image_url <> ''
-  ) THEN 'image'
-  ELSE 'text'
-END
-WHERE nominee_type IS NULL;
-ALTER TABLE categories ALTER COLUMN nominee_type SET DEFAULT 'text';
-ALTER TABLE categories ALTER COLUMN nominee_type SET NOT NULL;
-ALTER TABLE categories ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
-ALTER TABLE nominees ADD COLUMN IF NOT EXISTS created_by TEXT REFERENCES users(id);
-ALTER TABLE nominees ADD COLUMN IF NOT EXISTS said_by TEXT;
-CREATE TABLE IF NOT EXISTS user_votes (
-  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  category_id TEXT NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
-  nominee_id TEXT NOT NULL REFERENCES nominees(id) ON DELETE CASCADE,
-  PRIMARY KEY (user_id, nominee_id),
-  score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5)
-);
-ALTER TABLE user_votes ADD COLUMN IF NOT EXISTS score INT NOT NULL DEFAULT 1 CHECK (score BETWEEN 1 AND 5);
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint c
-    WHERE c.conrelid = 'user_votes'::regclass AND c.contype = 'p'
-      AND pg_get_constraintdef(c.oid) = 'PRIMARY KEY (user_id, nominee_id)'
-  ) THEN
-    ALTER TABLE user_votes DROP CONSTRAINT IF EXISTS user_votes_pkey;
-    ALTER TABLE user_votes ADD PRIMARY KEY (user_id, nominee_id);
-  END IF;
-END $$;
-
-`;
-
 export function ensureDatabase(): Promise<void> {
   if (!globalForPool.__aguaAwardsReady) {
     globalForPool.__aguaAwardsReady = (async () => {
@@ -134,7 +67,8 @@ export function ensureDatabase(): Promise<void> {
            AND table_name IN ('categories', 'nominees')`,
       );
       const tablesExisted = existing.length > 0;
-      await pool.query(SCHEMA_SQL);
+      const schema = await readFile(join(process.cwd(), "db/schema.sql"), "utf8");
+      await pool.query(schema);
       if (tablesExisted) return;
       await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ('initial', EXTRACT(YEAR FROM CURRENT_DATE)::int::text, true, '2026-12-31T22:30:00-03:00') ON CONFLICT DO NOTHING`);
 
@@ -153,6 +87,7 @@ function toCategory(row: CategoryRow): Category {
     id: row.id,
     slug: row.slug,
     name: row.name,
+    cleanName: row.clean_name ?? cleanCategoryName(row.name),
     description: row.description,
     emoji: row.emoji,
     nomineeType: row.nominee_type,
@@ -176,19 +111,36 @@ function toNominee(row: NomineeRow): Nominee {
 
 export async function readDatabase(): Promise<Database & { resultsAt: Date | null; resultsVisible: boolean }> {
   await ensureDatabase();
-  const pool = getPool();
+  return readActiveSeason(getPool());
+}
+
+/** MCP reads require an existing schema and must never run initialization or migrations. */
+export async function readMcpSeason() {
+  const client = await getPool().connect();
+  let completed = false;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const season = await readActiveSeason(client);
+    await client.query("COMMIT");
+    completed = true;
+    return season;
+  } finally {
+    // Discard a connection with an unfinished transaction rather than reusing it.
+    client.release(!completed);
+  }
+}
+
+async function readActiveSeason(pool: Pick<PoolClient, "query">) {
   const { rows: [season] } = await pool.query<{ id: string; results_at: Date | null; results_visible: boolean }>(
     "SELECT id, results_at, COALESCE(results_at <= now(), false) AS results_visible FROM seasons WHERE active",
   );
   const resultsVisible = season?.results_visible ?? false;
-  const [categories, nominees] = await Promise.all([
-    pool.query<CategoryRow>(
-      "SELECT * FROM categories WHERE season_id = $1 ORDER BY created_at ASC, slug ASC", [season?.id],
-    ),
-    pool.query<NomineeRow>(
-      "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = $1) ORDER BY created_at ASC, title ASC", [season?.id],
-    ),
-  ]);
+  const categories = await pool.query<CategoryRow>(
+    "SELECT * FROM categories WHERE season_id = $1 ORDER BY created_at ASC, slug ASC", [season?.id],
+  );
+  const nominees = await pool.query<NomineeRow>(
+    "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = $1) ORDER BY created_at ASC, title ASC", [season?.id],
+  );
   return {
     resultsAt: season?.results_at ?? null,
     resultsVisible,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Droplet } from "@/components/Droplet";
 import { SubmitNomineeForm } from "@/components/EnviarForms";
+import { findCategory } from "@/lib/participation";
 import { readDatabase } from "@/lib/db";
 
 export const instant = false;
@@ -11,9 +12,7 @@ export default async function EnviarPage({
   const db = await readDatabase();
   const { categoria } = await searchParams;
   const wantedSlug = typeof categoria === "string" ? categoria : undefined;
-  const preselected = wantedSlug
-    ? db.categories.find((c) => c.slug === wantedSlug)
-    : undefined;
+  const preselected = findCategory(db.categories, wantedSlug);
   const hasCategories = db.categories.length > 0;
 
   return (

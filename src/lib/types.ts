@@ -1,10 +1,7 @@
 export type NomineeKind = "gif" | "image";
 
 /**
- * Tamanho máximo do upload de figurinha (arquivo -> banco): 4 MB.
- * Figurinha de WhatsApp (.webp 512x512) costuma ter < 300 KB; o teto
- * maior é folga para GIF animado. O arquivo vira data URL em
- * `nominees.image_url` (+~33% em base64), sem bucket/serviço novo.
+ * Limite de imagem, GIF ou figurinha WebP no UploadThing: 4 MB.
  */
 export const MAX_NOMINEE_IMAGE_UPLOAD_BYTES = 4 * 1024 * 1024;
 
@@ -13,6 +10,7 @@ export type NomineeType = "text" | "image";
 export type Category = {
   id: string;
   slug: string;
+  cleanName: string;
   name: string;
   description: string;
   emoji: string;

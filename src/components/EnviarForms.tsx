@@ -76,6 +76,7 @@ export function SubmitNomineeForm({
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
+      <p className="text-sm text-faded">Você pode enviar até 3 indicações por categoria.</p>
       {categories.length === 1 ? (
         <input type="hidden" name="categoryId" value={categories[0].id} />
       ) : (
@@ -137,7 +138,7 @@ export function SubmitNomineeForm({
           </div>
           <div>
           <div className="mb-1.5 flex items-center gap-2">
-            <label htmlFor={id + "-stickerFile"} className="text-sm font-semibold text-ink">Imagem ou GIF *</label>
+            <label htmlFor={id + "-stickerFile"} className="text-sm font-semibold text-ink">Imagem, figurinha ou GIF *</label>
             <details className="relative">
               <summary aria-label="Como pegar uma figurinha do WhatsApp" className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border border-water text-xs font-bold text-water-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-water">i</summary>
               <div className="fixed inset-x-4 top-1/2 z-50 max-h-[80dvh] -translate-y-1/2 overflow-y-auto rounded-lg bg-white p-5 text-sm leading-relaxed text-ink shadow-lg sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2">
@@ -228,6 +229,7 @@ export function CreateCategoryForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
+        <p className="mb-4 text-sm text-faded">Até 3 categorias por pessoa nesta temporada. Espaços, acentos e pontuação não diferenciam nomes.</p>
         <label htmlFor="catName" className={labelClass}>
           Nome da categoria *
         </label>
@@ -235,6 +237,8 @@ export function CreateCategoryForm() {
           id="catName"
           name="name"
           required
+          minLength={3}
+          maxLength={60}
           placeholder="Ex.: Frase do Ano"
           className={inputClass}
         />
@@ -244,7 +248,7 @@ export function CreateCategoryForm() {
         <select id="catNomineeType" name="nomineeType" required defaultValue="" className={inputClass}>
           <option value="" disabled>Escolha um tipo…</option>
           <option value="text">Texto</option>
-          <option value="image">Imagem ou GIF</option>
+          <option value="image">Imagem, figurinha ou GIF</option>
         </select>
       </div>
       <div>

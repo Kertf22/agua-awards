@@ -1,3 +1,4 @@
+import { findCategory } from "@/lib/participation";
 import Image from "next/image";
 import Link from "next/link";
 import { CategoryPanel } from "@/components/CategoryPanel";
@@ -15,6 +16,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     readVoteMap(),
     searchParams,
   ]);
+  const selected = findCategory(db.categories, typeof categoria === "string" ? categoria : undefined);
   const nomineesByCategory = new Map<string, Nominee[]>();
   for (const nominee of db.nominees) {
     const nominees = nomineesByCategory.get(nominee.categoryId);
@@ -60,7 +62,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
               return (
                 <li key={category.id} id={`categoria-${category.slug}`} className="scroll-mt-24">
-                  <details open={categoria === category.slug ? true : undefined} className="category-disclosure group/category bg-card">
+                  <details open={selected?.id === category.id ? true : undefined} className="category-disclosure group/category bg-card">
                     <summary className="grid min-h-14 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2 hover:bg-water/10 group-open/category:bg-water/10 [&::-webkit-details-marker]:hidden">
                       <span aria-hidden className="w-6 text-center">{category.emoji || "✦"}</span>
                       <span className="min-w-0">

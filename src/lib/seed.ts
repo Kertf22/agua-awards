@@ -6,6 +6,7 @@ export function seedDatabase(): Database {
       {
         id: "cat-melhor-figurinha",
         slug: "melhor-figurinha",
+        cleanName: "melhorfigurinha",
         name: "Melhor Figurinha",
         description:
           "A figurinha mais usada, mais enviada e mais amada do grupo. A lenda do WhatsApp.",
@@ -16,6 +17,7 @@ export function seedDatabase(): Database {
       {
         id: "cat-mais-engracada",
         slug: "mais-engracada",
+        cleanName: "maisengracada",
         name: "Mais Engraçada",
         description:
           "Aquela que quebra qualquer clima sério em dois segundos. Riso garantido.",
@@ -26,6 +28,7 @@ export function seedDatabase(): Database {
       {
         id: "cat-melhor-gif",
         slug: "melhor-gif",
+        cleanName: "melhorgif",
         name: "Melhor GIF",
         description:
           "O loop perfeito: você assiste 47 vezes, manda de novo e continua tendo graça.",
@@ -36,6 +39,7 @@ export function seedDatabase(): Database {
       {
         id: "cat-icone-eterno",
         slug: "icone-eterno",
+        cleanName: "iconeeterno",
         name: "Ícone Eterno",
         description:
           "Não é só uma figurinha. É patrimônio do grupo. Sobrevive a todas as eras.",
