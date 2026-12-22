@@ -43,11 +43,7 @@ const globalForPool = globalThis as typeof globalThis & {
 export function getPool(): Pool {
   if (!globalForPool.__aguaAwardsPool) {
     const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error(
-        "DATABASE_URL não definida. Copie .env.example para .env.local e preencha com a conexão do Neon.",
-      );
-    }
+    if (!connectionString) throw new Error("DATABASE_URL não definida.");
     globalForPool.__aguaAwardsPool = new Pool({
       connectionString,
       max: 5,

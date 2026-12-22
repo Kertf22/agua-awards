@@ -2,12 +2,14 @@
   "name": "agua-awards",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "bun@1.2.22",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:check": "node scripts/check-db.mjs"
+    "db:check": "bun scripts/check-db.mjs",
+    "db:start-season": "bun scripts/start-season.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

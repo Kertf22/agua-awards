@@ -1,20 +1,5 @@
-// Uso: npm run db:check
-// Lê DATABASE_URL de .env.local (ou do ambiente) e confere tabelas/contagens.
-import { readFileSync, existsSync } from "node:fs";
 import pg from "pg";
-
-function loadDatabaseUrl() {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  if (existsSync(".env.local")) {
-    const match = readFileSync(".env.local", "utf8").match(
-      /DATABASE_URL="([^"]+)"/,
-    );
-    if (match) return match[1];
-  }
-  throw new Error(
-    "DATABASE_URL não encontrada (.env.local ou ambiente). Copie .env.example para .env.local.",
-  );
-}
+import { loadDatabaseUrl } from "./database-url.mjs";
 
 const pool = new pg.Pool({
   connectionString: loadDatabaseUrl(),

@@ -1,13 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { loadDatabaseUrl } from './database-url.mjs';
 
-// Load the project's local connection without printing credentials.
-for (const line of readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
-  const match = line.match(/^DATABASE_URL=(.*)$/);
-  if (match && !process.env.DATABASE_URL) process.env.DATABASE_URL = match[1].replace(/^['"]|['"]$/g, '');
-}
-const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+const client = new pg.Client({ connectionString: loadDatabaseUrl() });
 await client.connect();
 try {
   await client.query('BEGIN');
