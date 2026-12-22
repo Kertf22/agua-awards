@@ -49,9 +49,9 @@ Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guard
 
 1. Na raiz, com `DATABASE_URL` de DEV e uma temporada ativa, rode `node --env-file=.env.development.local scripts/prepare-dev-whatsapp.mjs`. O script verifica a URL e o banco conectado antes de migrar.
 2. Configure o mesmo segredo aleatório `MCP_DEV_WRITE_TOKEN` em `.env.development.local` e `bot/.env.test`, diferente de `MCP_ACCESS_TOKEN`. Não o defina em produção. Rode o site com `bun run dev`.
-3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Meu only**. Os demais ficam em modo de prévia. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
+3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Meu only**. Os demais começam em modo de prévia e precisam de autorização explícita para escrever. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
 
-Comandos novos da conta conectada gravam diretamente no banco `testing`, sem confirmação adicional:
+Comandos novos da conta conectada ou de um participante autorizado gravam diretamente no banco `testing`, sem confirmação adicional:
 
 - `!agua criar categoria texto Frase do ano` ou `!agua criar categoria imagem Melhores fotos`.
 - Responda a uma frase capturada com `!agua indica essa frase para Frase do ano`.
@@ -62,6 +62,22 @@ A resposta de sucesso começa com **🧪 DEV**. Não há publicação automátic
 A gravação guarda um recibo por mensagem, sem incluir JID, e protege contra reentregas. O banco impede duplicatas de mídia por bytes entre envios do bot na mesma categoria. A mídia fica no PostgreSQL de DEV. A rota `/api/dev-media/[id]` exige sessão de um participante cadastrado, mesmo com o link direto. O bot não envia os arquivos para UploadThing ou IA. Excluir a indicação remove a mídia. Não exponha o site de desenvolvimento na internet.
 
 Testes isolados: na raiz, `bun scripts/test-dev-whatsapp.mjs` e `node scripts/test-participation.mjs` criam e descartam clusters locais (requerem `initdb` e `pg_ctl`).
+
+## Acesso e auditoria no Meu only
+
+Com `npm run sandbox:dev`, use **somente no Meu only**:
+
+1. O participante envia `!agua cadastro` do próprio WhatsApp. Não digite nome ou telefone. Aguarde a confirmação de identificação.
+2. A conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
+3. Qualquer participante pode enviar `!agua acesso` para ver seu nível. Consultas e prévias continuam disponíveis sem autorização de escrita. A permissão vale para novos pedidos e não concede administração. Só permita pessoas de confiança: o participante poderá publicar em DEV e entrar no site com o telefone cadastrado após o primeiro envio aceito.
+
+O bot usa o remetente da mensagem citada no grupo, não o texto incorporado à citação, o nome ou dígitos de um LID. A permissão persiste no SQLite, associada à conta conectada e ao grupo. Revogar impede novos envios pelo bot; não desfaz gravações, sessões web ou operações já em andamento.
+
+A auditoria local mantém uma linha por comando DEV de acesso ou escrita, com resultado, horário e chaves aleatórias de participantes. O restante do SQLite contém dados privados. Para consultar apenas metadados, em `bot/`:
+
+```sh
+sqlite3 -readonly data/test-messages.sqlite "SELECT command_id,datetime(updated_at,'unixepoch','localtime'),operation,outcome FROM sandbox_audit ORDER BY command_id DESC LIMIT 20;"
+```
 
 ## Diagnóstico de captura no Meu only
 
