@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { ensureDatabase, getPool } from "@/lib/db";
 import { normalizeParticipantPhone } from "@/lib/participation";
 import { currentProfile } from "@/lib/user";
-import { isDevDatabase } from "@/lib/dev-database";
+import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { createDevPhoneSession } from "@/lib/dev-phone-login";
 
 async function saveSession(token: string) {
@@ -18,7 +18,7 @@ async function saveSession(token: string) {
 /** A legacy participant can add a phone only from their existing session. */
 export async function enter(_previous: string, formData: FormData): Promise<string> {
   const suppliedPhone = String(formData.get("phone") ?? "");
-  if (isDevDatabase()) {
+  if (isDevParticipantDatabase()) {
     const token = randomUUID();
     const error = await createDevPhoneSession(getPool(), suppliedPhone, token);
     if (error) return error;

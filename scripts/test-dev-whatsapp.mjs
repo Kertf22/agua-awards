@@ -69,6 +69,17 @@ try {
   await pool.query(`DELETE FROM categories WHERE nominee_type='image'`);
   assert.equal((await pool.query('SELECT * FROM dev_whatsapp_media')).rowCount, 0);
   assert.equal((await send(image)).status, 'replayed');
+  Object.assign(process.env, { NODE_ENV: 'production', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'dev', DEV_PREVIEW_ENABLED: '1' });
+  assert.equal(await createDevPhoneSession(pool, identity.phone, 'preview'), '');
+  assert.equal((await send(category)).status, 'rejected');
+  for (const [key, value] of Object.entries({
+    VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'main', DEV_PREVIEW_ENABLED: '0', DATABASE_URL: 'postgres://localhost/other',
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    assert.ok(await createDevPhoneSession(pool, identity.phone, 'blocked'), key);
+    process.env[key] = previous;
+  }
   console.log('OK: bloqueio de produção e banco incorreto, concorrência, repetição, duplicatas, identidade, texto, imagem e exclusão.');
 } finally {
   await Promise.all([pool.end(), admin.end()]);

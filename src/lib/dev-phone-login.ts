@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { isDevDatabase } from "./dev-database";
+import { isDevParticipantDatabase } from "./dev-database";
 import { normalizeParticipantPhone } from "./participation";
 
 /** Some Brazilian WhatsApp profiles still use the pre-migration eight-digit mobile number. */
@@ -14,7 +14,7 @@ function phoneCandidates(value: string) {
 }
 
 export async function createDevPhoneSession(pool: Pool, value: string, token: string) {
-  if (!isDevDatabase()) return "Login por número indisponível.";
+  if (!isDevParticipantDatabase()) return "Login por número indisponível.";
   const phone = phoneCandidates(value);
   if (!phone) return "Confira o número do WhatsApp com DDD.";
   // Prefer an exact match. Only a WhatsApp-created account can use the legacy fallback.

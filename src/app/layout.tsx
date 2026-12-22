@@ -6,7 +6,7 @@ import { Droplet } from "@/components/Droplet";
 import { RealtimeUpdates } from "@/components/RealtimeUpdates";
 import "./globals.css";
 import { currentProfile } from "@/lib/user";
-import { isDevDatabase } from "@/lib/dev-database";
+import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { ParticipantForm } from "@/components/ParticipantForm";
 
 const body = Instrument_Sans({
@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
 async function SessionLayout({ children }: { children: ReactNode }) {
   const user = await currentProfile();
-  if (!user?.registered) return <ParticipantForm name={user?.name} phoneOnly={isDevDatabase()} />;
+  if (!user?.registered) return <ParticipantForm name={user?.name} phoneOnly={isDevParticipantDatabase()} />;
   return (
     <>
       <header className="sticky top-0 z-40 bg-foam">

@@ -28,6 +28,17 @@ Abra http://localhost:3000
   para indicações; ao criar, a categoria nova já abre com o link para enviar a
   primeira indicação com ela pré-selecionada via `/enviar?categoria=slug`).
 
+## Preview privado do Meu only
+
+A branch `dev` usa Vercel Authentication e variáveis de Preview exclusivas da
+branch: `DATABASE_URL` do banco `testing`, `DEV_PREVIEW_ENABLED=1`,
+`ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET`. Mantenha a proteção ativa:
+o login por telefone não verifica posse. Não use um domínio público sem proteção.
+
+O bot e o servidor MCP continuam locais (`bun run dev` na raiz e
+`npm run sandbox:dev` em `bot/`). O Preview lê os cadastros e mídias pelo
+mesmo Postgres. O painel SQLite e os tokens MCP ficam na máquina do bot.
+
 ## Banco — Neon Postgres
 
 Use uma única variável, `DATABASE_URL`. O Next.js escolhe o arquivo automaticamente:

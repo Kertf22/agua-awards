@@ -1,11 +1,11 @@
 import { getPool } from "@/lib/db";
-import { isDevDatabase } from "@/lib/dev-database";
+import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
-  if (!isDevDatabase() || !z.uuid().safeParse(id).success) return new Response(null, { status: 404 });
+  if (!isDevParticipantDatabase() || !z.uuid().safeParse(id).success) return new Response(null, { status: 404 });
   const token = (await cookies()).get("agua_session")?.value;
   if (!token) return new Response(null, { status: 401 });
   const { rows } = await getPool().query<{ mime: string; body: Buffer }>(
