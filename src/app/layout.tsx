@@ -8,6 +8,7 @@ import "./globals.css";
 import { currentProfile } from "@/lib/user";
 import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { ParticipantForm } from "@/components/ParticipantForm";
+import { logoutParticipant } from "./user-actions";
 
 const body = Instrument_Sans({
   variable: "--font-instrument",
@@ -52,9 +53,19 @@ async function SessionLayout({ children }: { children: ReactNode }) {
                 Água Awards
               </span>
             </Link>
-            <span className="ml-auto max-w-[45%] truncate rounded-full bg-white px-3 py-2 text-xs font-medium text-faded sm:max-w-48" title="Usuário conectado">
-              <span className="max-sm:sr-only">Conectado: </span><strong className="text-ink">{user.name}</strong>
-            </span>
+            <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-3">
+              <span className="min-w-0 max-w-48 truncate rounded-full bg-white px-3 py-2 text-xs font-medium text-faded" title="Usuário conectado">
+                <span className="max-sm:sr-only">Conectado: </span><strong className="text-ink">{user.name}</strong>
+              </span>
+              <form action={logoutParticipant} className="shrink-0">
+                <button type="submit" title="Sair da conta neste dispositivo" className="flex min-h-11 items-center gap-1.5 px-2 text-sm font-semibold text-coral-ink hover:underline">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5" />
+                  </svg>
+                  Sair
+                </button>
+              </form>
+            </div>
           </div>
         </header>
 

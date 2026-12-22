@@ -49,7 +49,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <header className={styles.heading}>
         <h1>Administração</h1>
         {dev && <span className={styles.dev}>DEV</span>}
-        <form action={logout}><button className={styles.quiet}><AdminIcon name="leave" />Sair</button></form>
+        <form action={logout}><button className={styles.quiet} title="Encerrar apenas a sessão administrativa">Sair do painel</button></form>
       </header>
       <nav aria-label="Administração" className={styles.tabs}>
         {tabs.map(tab => (

@@ -17,6 +17,10 @@
 .heading, .toolbar, .row, .tools, .person, .expand, .history summary, .search { display: flex; align-items: center; }
 .heading { gap: 12px; }
 .heading form, .history summary .arrow { margin-left: auto; }
+.heading form { flex: none; }
+@media (max-width: 365px) {
+  .heading .dev { display: none; }
+}
 .dev, .eyebrow { color: var(--color-coral-ink); font-size: 11px; letter-spacing: .12em; font-weight: 800; }
 .dev { padding: 3px 6px 2px; border: 1px solid #bd756a; border-radius: 4px; }
 .tabs { display: flex; gap: 28px; border-bottom: 1px solid #c9cbbd; margin-top: 12px; }
