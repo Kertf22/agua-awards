@@ -2,11 +2,13 @@
 
 App Next.js para premiar frases, pessoas, figurinhas e outros destaques do grupo, com **votação** e **ranking** ao vivo.
 
+[Progresso do projeto e próximos testes](PROGRESSO.md) · [Regras de participação](CONTEXT.md) · [Operação do bot](bot/README.md)
+
 ## Como rodar
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Abra http://localhost:3000
@@ -28,9 +30,16 @@ Abra http://localhost:3000
 
 ## Banco — Neon Postgres
 
-Dados em **Postgres (Neon)**, acessado por `DATABASE_URL` (driver `pg`).
-O segredo fica só em `.env.local` (ignorado pelo git) — copie `.env.example`
-para `.env.local` e preencha com a conexão do painel Neon.
+Use uma única variável, `DATABASE_URL`. O Next.js escolhe o arquivo automaticamente:
+
+- `bun run dev`: `.env.development.local` (banco `testing`).
+- `bun run build` e `bun run start`: `.env.production.local` ou `DATABASE_URL` no deploy.
+
+Mantenha apenas os demais segredos em `.env.local`. Uma `DATABASE_URL` exportada
+no terminal tem prioridade sobre os arquivos. Reinicie o servidor após alterações.
+
+Os scripts `bun run db:check` e `bun run db:start-season` usam DEV por padrão.
+Para consultar PROD, execute `NODE_ENV=production bun run db:check`.
 
 Na primeira leitura do site, `ensureDatabase()` aplica `db/schema.sql`.
 Um banco novo começa com uma temporada vazia, sem dados de exemplo.
@@ -38,7 +47,7 @@ Antes de implantar em outro banco, valide os nomes de categoria existentes
 e as cotas por participante. Consulte [as regras de participação](CONTEXT.md).
 
 ```bash
-npm run db:check   # confere tabelas, contagens e líder no Neon
+bun run db:check   # confere tabelas, contagens e líder no Neon
 ```
 
 Não compartilhe a senha do Neon entre DEV e produção. Para rotacionar uma
@@ -60,6 +69,48 @@ scripts/check-db.mjs  verificação rápida da conexão
 - Verificação de posse do telefone antes da liberação pública
 - Encerramento da votação com tela de vencedores
 - ORM (Drizzle/Prisma) e migrations formais, se o schema crescer
+
+## Milestones: atualizações ao vivo com SSE
+
+**Estado atual:** o site já usa `EventSource` em `/api/change`, com notificações em memória no processo Node. Os marcos abaixo registram o plano original; a verificação periódica no banco e a validação entre instâncias da Vercel ainda não foram concluídas.
+
+Objetivo: atualizar categorias e indicações (`nominees` no código) em páginas já abertas quando os dados da temporada ativa mudarem no painel administrativo.
+
+### 1. Definir o escopo e o payload
+
+- Incluir criação, edição e exclusão de categorias e indicações.
+- Definir como tratar a troca da temporada ativa.
+- Manter o estado de votação de cada usuário separado dos dados compartilhados, para não apagar interações locais ao receber uma atualização.
+
+**Concluído quando:** o formato dos dados enviados pelo endpoint e o comportamento esperado para esses casos estiverem definidos.
+
+### 2. Criar o endpoint SSE
+
+- Adicionar um Route Handler, por exemplo `src/app/api/updates/route.ts`, que responda com um stream `text/event-stream`.
+- Começar verificando periodicamente os dados da temporada ativa e enviar uma atualização apenas quando houver mudança.
+- Enviar heartbeats e encerrar a leitura/stream quando o cliente desconectar.
+
+**Concluído quando:** um navegador conectado receber uma atualização após uma alteração administrativa.
+
+> Evitar um event emitter somente em memória: ele não notifica de forma confiável clientes conectados a instâncias diferentes do servidor. PostgreSQL `LISTEN/NOTIFY` pode ser uma otimização futura, mas deve ser validado com o modo de conexão usado em produção.
+
+### 3. Conectar a interface
+
+- Adicionar um componente cliente pequeno que use `EventSource`.
+- Preservar a renderização inicial no servidor e aplicar as atualizações recebidas sem recarregar a página inteira.
+- Tratar reconexão e preservar interações como categorias expandidas e votos já registrados.
+
+**Concluído quando:** uma página aberta refletir alterações administrativas sem perder o estado de interação relevante.
+
+### 4. Validar comportamento e produção
+
+- Testar duas sessões de navegador: alterar dados em uma e confirmar a atualização na outra.
+- Cobrir desconexão/reconexão, categoria vazia, exclusões e troca de temporada.
+- Confirmar que o ambiente de hospedagem suporta SSE e avaliar limites de conexões e frequência de verificação.
+
+**Concluído quando:** as atualizações funcionarem entre sessões no ambiente publicado, não apenas localmente.
+
+**Estratégia inicial:** SSE com verificação periódica no banco. É uma primeira implementação simples para a arquitetura atual (Next.js + Postgres); pode ser substituída por notificações do banco ou outro mecanismo se a escala exigir.
 
 ## WhatsApp em desenvolvimento
 
