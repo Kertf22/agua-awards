@@ -25,6 +25,12 @@ A sessão vinculada tem acesso à conta inteira. O listener filtra por grupo ant
 
 Avise o grupo antes de ativar. `data/` contém credenciais e banco locais sem criptografia própria, ignorados pelo Git. Não há expurgo automático, nem ao trocar de grupo ou apagar mensagens no WhatsApp. Defina a retenção antes do uso contínuo. Para refazer o pareamento, pare o processo, desvincule o aparelho no celular e remova apenas `data/session/`.
 
+## Teste real no Meu only
+
+Com o listener parado, defina `WHATSAPP_TEST_GROUP_JID` em `bot/.env.test` com o ID do **Meu only**, diferente do grupo principal em `.env`. Execute `npm run sandbox` **em vez de** `npm start`. A mesma sessão mantém a captura principal e, após validar ID e nome, grava os novos eventos do grupo de testes em `data/test-messages.sqlite`. Não migra registros antigos. Os testes offline (`npm run verify`) não conectam ao WhatsApp.
+
+Aguarde “Sandbox ativa” e digite `teste` + Enter no terminal do listener (não no WhatsApp). Isso aciona um único teste real: texto, resposta citada e reação 👍. A cada execução o nome e o ID são validados novamente. O teste exige ACK do servidor para cada envio e verifica a citação no banco. ACK não comprova leitura por outro aparelho. Se faltar confirmação, confira o grupo antes de repetir. A reconexão não dispara testes. Ctrl+C e `npm start` voltam ao modo apenas principal.
+
 ## Captura, logs e visualização
 
 ```mermaid
@@ -43,7 +49,7 @@ flowchart TD
   V --> M[Últimas 20 do grupo no terminal]
 ```
 
-`npm start` mostra eventos operacionais e grava JSON por linha em `data/bot.log`. `inserted` conta mensagens novas e `duplicates` conta reentregas. Acompanhe com `tail -f data/bot.log`. O arquivo cresce sem rotação automática. O logger não recebe mensagens, remetentes, QR ou dados de sessão. Não redirecione toda a saída do terminal para arquivo: o QR aparece nele durante o pareamento.
+`npm start` mostra eventos operacionais e grava JSON por linha em `data/bot.log`. `inserted` conta mensagens novas e `duplicates` conta reentregas. Acompanhe com `tail -F data/bot.log`. O listener rotaciona antes de ultrapassar 5 MiB e mantém até 3 arquivos antigos (`bot.log.1` é o mais recente). Configure `BOT_LOG_MAX_BYTES` (inteiro positivo) e `BOT_LOG_KEEP` (1 a 100) em `.env` e reinicie o listener. Uma linha nunca é dividida. A retenção não apaga dados do SQLite. O logger não recebe mensagens, remetentes, QR ou dados de sessão. Não redirecione toda a saída do terminal para arquivo: o QR aparece nele durante o pareamento.
 
 Em outro terminal, na pasta `bot/`, rode `npm run messages` após iniciar a captura. É uma consulta pontual, não uma transmissão ao vivo. Exibe horário local, autor, tipo e texto ou legenda. O autor pode ser um identificador do WhatsApp. Não envia confirmação de leitura. Evite compartilhar essa tela.
 
@@ -53,6 +59,7 @@ Execute em painéis separados, a partir de `bot/`:
 
 - **Captura:** uma única instância de `npm start`, sem reinício automático ao editar arquivos. Nunca execute `groups` ou outro listener com a mesma sessão enquanto ela estiver ativa.
 - **Monitor:** `caffeinate -i npm run monitor:dev` no Mac. Atualiza a cada 2 s sem mostrar textos ou autores. O total salvo vem do SQLite do grupo. A janela de 60 s usa o horário de gravação dos lotes, não o envio. Os contadores da sessão e o uptime começam no último evento de conexão em `data/bot.log`. O estado do WhatsApp é o último registrado, não um teste de rede. A cada 10 s, `lsof` verifica se há um gravador com o log aberto; sem essa confirmação o uptime fica oculto. Enquanto o monitor rodar, o Mac não dorme por inatividade; fechar a tampa ainda pode suspendê-lo.
+- **Prévia opcional:** `npm run monitor -- --messages` em um terminal privado mostra até 120 caracteres dos últimos cinco registros, sem gravá-los no log. Omita a opção para ocultar. `NO_COLOR=1` desliga cores. As falhas e desconexões contam eventos nos logs ainda retidos; se a conexão original já saiu dos arquivos, o monitor mostra apenas as métricas disponíveis, sem estimar uptime.
 - **Desenvolvimento:** `npm run test:watch` reexecuta os testes ao editar testes e dependências importadas. Use bancos temporários ou em memória, nunca a sessão real.
 
 Antes de aplicar mudanças ao listener, rode `npm run verify` (requer dependências da raiz e do bot). Pare a instância antiga com Ctrl+C, rode `npm start` e confirme a reconexão e um novo registro no monitor. Reinicie também o monitor se trocar o grupo no arquivo .env.

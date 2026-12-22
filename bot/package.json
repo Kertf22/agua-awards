@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/whatsapp-listener.ts",
     "messages": "node --env-file-if-exists=.env src/view-messages.ts",
+    "sandbox": "node --env-file=.env --env-file=.env.test src/whatsapp-listener.ts --sandbox",
     "groups": "npm start -- --groups",
     "test": "node --test test/*.test.ts",
     "monitor": "node --env-file-if-exists=.env src/inbox-monitor.ts",

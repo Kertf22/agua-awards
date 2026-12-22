@@ -1,0 +1,34 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import pino from "pino";
+import { createListenerMetrics } from "../src/listener-metrics.ts";
+import { createRotatingLog, logArchives } from "../src/rotating-log.ts";
+
+test("rotação preserva linhas do Pino, limita arquivos e mantém métricas entre arquivos", t => {
+  const dir = mkdtempSync(join(tmpdir(), "agua-log-"));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const path = join(dir, "bot.log");
+  const destination = createRotatingLog(path, 1, 3);
+  const log = pino({ timestamp: pino.stdTimeFunctions.isoTime }, pino.multistream([{ stream: destination }]));
+  const metrics = createListenerMetrics(path);
+  log.info("WhatsApp conectado. Monitorando o grupo configurado.");
+  assert.equal(metrics(Date.now()).status, "conectado");
+  log.info({ inserted: 7, duplicates: 2 }, "Lote do grupo processado");
+  assert.equal(metrics(Date.now()).inserted, 7);
+  log.warn("WhatsApp desconectado. Reconexão em 1s.");
+  log.error("Falha ao gravar mensagens.");
+  const result = metrics(Date.now());
+  assert.equal(result.status, "erro");
+  assert.equal(result.disconnects, 1);
+  assert.equal(result.failures, 1);
+  log.info("WhatsApp conectado. Monitorando o grupo configurado.");
+  destination.close();
+  assert.deepEqual(logArchives(path), [3, 2, 1]);
+  assert.match(readFileSync(`${path}.3`, "utf8"), /Lote do grupo/);
+  assert.equal(metrics(Date.now()).inserted, 0);
+  assert.throws(() => createRotatingLog(path, 0, 3));
+  assert.throws(() => createRotatingLog(path, 1024, -1));
+});

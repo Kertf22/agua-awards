@@ -18,7 +18,7 @@ test("conta lotes completos uma vez, expira a janela e reinicia ao reconectar", 
   assert.equal(read(now).inserted, 3);
   appendFileSync(path, "\n");
   assert.deepEqual(read(now), {
-    status: "conectado", connectedAt: now, batches: 2, inserted: 6, duplicates: 2, lastMinute: 6,
+    status: "conectado", disconnects: 0, failures: 0, connectedAt: now, batches: 2, inserted: 6, duplicates: 2, lastMinute: 6,
   });
   assert.equal(read(now + 60_000).lastMinute, 0);
   appendFileSync(path, `${event("WhatsApp desconectado. Reconexão em 1s.", now + 61_000)}\n`);

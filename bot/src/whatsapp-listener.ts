@@ -1,7 +1,10 @@
+import { createInterface } from "node:readline";
+import { createWhatsappSandbox } from "./whatsapp-sandbox.ts";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import makeWASocket, { DisconnectReason, useMultiFileAuthState as loadSession } from "baileys";
 import pino from "pino";
+import { createRotatingLog } from "./rotating-log.ts";
 import QRCode from "qrcode";
 import { createGroupInbox, parseGroupJid } from "./group-inbox.ts";
 
@@ -11,9 +14,29 @@ const group = listGroups ? undefined : parseGroupJid(process.env.WHATSAPP_GROUP_
 mkdirSync("data", { recursive: true });
 const log = pino({ base: null, timestamp: pino.stdTimeFunctions.isoTime }, pino.multistream([
   { stream: process.stdout },
-  { stream: pino.destination({ dest: "data/bot.log", sync: true }) },
+  { stream: createRotatingLog("data/bot.log",
+    Number(process.env.BOT_LOG_MAX_BYTES ?? 5_242_880),
+    Number(process.env.BOT_LOG_KEEP ?? 3)) },
 ]));
 const capture = group ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
+const sandbox = group && process.argv.includes("--sandbox")
+  ? createWhatsappSandbox(new DatabaseSync("data/test-messages.sqlite"), group, process.env.WHATSAPP_TEST_GROUP_JID)
+  : undefined;
+let currentSocket: ReturnType<typeof makeWASocket> | undefined;
+if (sandbox && process.stdin.isTTY) {
+  createInterface({ input: process.stdin, terminal: false }).on("line", async line => {
+    if (line.trim() !== "teste") return;
+    if (!currentSocket) {
+      console.log("Aguarde a conexão do WhatsApp.");
+      return;
+    }
+    try {
+      console.log(await sandbox.run(currentSocket));
+    } catch {
+      console.error("Teste inconclusivo: confira o grupo, a conexão e o ACK. Sem reenvio automático.");
+    }
+  });
+}
 const { state, saveCreds } = await loadSession("data/session");
 let retries = 0;
 let saving = Promise.resolve();
@@ -28,9 +51,11 @@ function connectWhatsApp() {
     auth: state,
     logger: pino({ level: "silent" }),
     markOnlineOnConnect: false,
+    emitOwnEvents: true,
     syncFullHistory: false,
     shouldSyncHistoryMessage: () => false,
   });
+  let closed = false;
   socket.ev.on("creds.update", () => {
     saving = saving.then(saveCreds).catch(() => stopListener("Erro ao salvar sessão."));
   });
@@ -41,6 +66,12 @@ function connectWhatsApp() {
         if (batch) log.info(batch, "Lote do grupo processado");
       } catch {
         stopListener("Falha ao gravar mensagens. Verifique o SQLite e o espaço em disco.");
+      }
+      try {
+        const result = currentSocket === socket && sandbox?.capture(messages);
+        if (result) console.log("Meu only · SQLite de testes", result);
+      } catch {
+        console.error("Falha ao gravar no banco de testes.");
       }
     });
   }
@@ -54,6 +85,17 @@ function connectWhatsApp() {
       retries = 0;
       if (!listGroups) {
         log.info("WhatsApp conectado. Monitorando o grupo configurado.");
+        if (sandbox) {
+          try {
+            await sandbox.verify(socket);
+            if (closed) return;
+            currentSocket = socket;
+            console.log("Sandbox ativa. Digite teste para validar o Meu only.");
+          } catch {
+            if (currentSocket === socket) currentSocket = undefined;
+            console.error("Sandbox desativada: não foi possível validar o Meu only.");
+          }
+        }
         return;
       }
       try {
@@ -68,6 +110,8 @@ function connectWhatsApp() {
       }
     }
     if (connection !== "close") return;
+    closed = true;
+    currentSocket = undefined;
     const error = lastDisconnect?.error;
     const output = error && "output" in error ? error.output : undefined;
     const code = output && typeof output === "object" && "statusCode" in output
