@@ -7,7 +7,11 @@
     "messages": "node --env-file-if-exists=.env src/view-messages.ts",
     "groups": "npm start -- --groups",
     "test": "node --test test/*.test.ts",
-    "check": "tsc --noEmit"
+    "monitor": "node --env-file-if-exists=.env src/inbox-monitor.ts",
+    "monitor:dev": "node --watch --env-file-if-exists=.env src/inbox-monitor.ts",
+    "test:watch": "node --test --watch test/*.test.ts",
+    "check": "tsc --noEmit",
+    "verify": "npm run check && npm test && cd .. && eslint bot/src bot/test"
   },
   "dependencies": {
     "baileys": "7.3.0",
