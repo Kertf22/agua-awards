@@ -11,7 +11,7 @@
 
 No banco `testing`, o login por telefone recupera um participante existente. O prefixo `+55 79` é editável. O número exato tem prioridade sobre a variante legada de uma conta do WhatsApp. Esse atalho não verifica posse: não exponha o ambiente de desenvolvimento publicamente.
 
-Com `npm run sandbox:dev`, somente novos pedidos da conta conectada e de participantes autorizados no **Meu only** gravam via MCP. Apenas o titular pode autorizar ou revogar, respondendo a um cadastro identificado. O bot confere a autorização na captura e na execução. Permissões e auditoria ficam no SQLite da sandbox. O perfil é criado junto com a primeira submissão aceita. Uma conta web com o mesmo telefone não é assumida pelo bot. Uma nova entrega do mesmo comando não recria um registro excluído. O grupo principal só tem captura.
+Com `npm run sandbox:dev`, somente novos pedidos da conta conectada e de participantes autorizados no **Meu only** gravam via MCP. O titular pode autorizar ou revogar respondendo a um cadastro identificado. Um administrador autenticado também pode gerenciar essas permissões pelo painel local de DEV, sem alterar a titularidade ou os números. O bot confere a autorização na captura e na execução. Permissões e auditoria ficam no SQLite da sandbox. O perfil é criado junto com a primeira submissão aceita. Uma conta web com o mesmo telefone não é assumida pelo bot. Uma nova entrega do mesmo comando não recria um registro excluído. O grupo principal só tem captura.
 
 ## Validação
 
