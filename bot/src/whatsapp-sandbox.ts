@@ -1,3 +1,7 @@
+import { createDevWriter } from "./dev-whatsapp.ts";
+import { createParticipantRegistration } from "./participant-registration.ts";
+import { createNominationMedia } from "./nomination-media.ts";
+import { createPreviewContext } from "./nomination-preview.ts";
 import { createCommandQueue } from "./command-queue.ts";
 import { classifyLunaIntent, lunaQuestion } from "./luna-intent.ts";
 import { randomUUID } from "node:crypto";
@@ -42,16 +46,43 @@ async function sendWithAck(socket: WASocket, group: string, content: Parameters<
 }
 
 /** One opt-in test inbox on the existing connection, backed by a dedicated database. */
-export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined, enableLuna = false) {
+export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined, enableLuna = false, devWrite = false) {
   const group = testGroupJid(main, candidate);
-  const capture = createGroupInbox(db, group);
-  const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined);
+  const media = createNominationMedia(db, group);
+  const capture = createGroupInbox(db, group, message => {
+    saveContext(message);
+    media.observe(message);
+  });
+  const participants = createParticipantRegistration(db, group);
+  const saveContext = createPreviewContext(db, participants);
+  const writer = devWrite ? createDevWriter(db, group, participants.ownerProfile, media.stage) : undefined;
+  const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined, media.stage, writer);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
   return {
+    group,
     capture,
     queue,
+    async diagnose(socket: WASocket) {
+      await verifyTestGroup(socket, group);
+      const groups = Object.values(await socket.groupFetchAllParticipating());
+      const matches = groups.filter(item => item.subject.toLowerCase().replace(/[^a-z]/g, "") === "meuonly");
+      console.log("Meu only · grupos com nome equivalente:", matches.length, "ID confirmado:", matches.some(item => item.id === group));
+      const text = "🔎 Água Awards · teste de sincronização";
+      const savedMarker = db.prepare(`SELECT whatsapp_message_id, sent_at_seconds FROM messages
+        WHERE group_id=? AND from_me=1 AND content=? AND sent_at_seconds>unixepoch()-1800
+        ORDER BY rowid DESC LIMIT 1`).get(group, text);
+      if (savedMarker) {
+        await socket.fetchMessageHistory(20, { remoteJid: group, fromMe: true, id: String(savedMarker.whatsapp_message_id) },
+          Number(savedMarker.sent_at_seconds) * 1000);
+      } else {
+        const marker = await sendWithAck(socket, group, { text });
+        await socket.fetchMessageHistory(20, marker.key, Number(marker.messageTimestamp) * 1000);
+      }
+    },
     startWorker(socket: WASocket) {
+      const registered = participants.connect(() => socket.user);
+      console.log(registered ? "Perfil da conta sincronizado na sandbox." : "Perfil do WhatsApp incompleto. Aguardando metadados.");
       return queue.connect({
         verify: () => verifyTestGroup(socket, group),
         async reply(key, original, text) {
@@ -71,6 +102,19 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       return "Comando enviado ao Meu only. Aguardando execução pela fila.";
     },
     verify: (socket: WASocket) => verifyTestGroup(socket, group),
+    async simulate(socket: WASocket) {
+      if (devWrite) return "Simulação desativada em DEV.";
+      if (active) return "Teste já em andamento.";
+      active = true;
+      try {
+        await verifyTestGroup(socket, group);
+        const original = await sendWithAck(socket, group, { text: "🧪 Teste: hoje eu chego cedo!" });
+        await sendWithAck(socket, group, { text: "!agua indica essa frase para Frase do ano" }, original);
+        return "Simulação enviada à fila do Meu only.";
+      } finally {
+        active = false;
+      }
+    },
     async run(socket: WASocket) {
       if (active) return "Teste já em andamento.";
       active = true;

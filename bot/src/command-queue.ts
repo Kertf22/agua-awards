@@ -1,3 +1,6 @@
+import { isCategoryRequest, type createDevWriter } from "./dev-whatsapp.ts";
+import { isParticipantRegistration } from "./participant-registration.ts";
+import { isNominationRequest, previewNomination } from "./nomination-preview.ts";
 import { lunaQuestion, type classifyLunaIntent } from "./luna-intent.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { WAMessageKey } from "baileys";
@@ -9,9 +12,18 @@ type CommandTransport = {
   reply: (key: WAMessageKey, original: string, text: string) => Promise<void>;
 };
 
-function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean) {
+function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean, devWrite: boolean) {
+  const activatedAt = Math.floor(Date.now() / 1000);
   db.function("sandbox_group", () => group);
-  db.function("award_command", text => parseAwardCommand(text) ?? (enableLuna && lunaQuestion(text) ? "luna" : null));
+  db.function("award_command", (text, own, sent) => {
+    // Pin the mode on insertion. Restarting in DEV must not publish queued previews.
+    if (isCategoryRequest(text) || isNominationRequest(text)) {
+      if (devWrite && own === 1 && typeof sent === "number" && sent >= activatedAt) return "dev_write";
+      return isCategoryRequest(text) ? "category_help" : "preview";
+    }
+    if (isParticipantRegistration(text)) return "register";
+    return parseAwardCommand(text) ?? (enableLuna && lunaQuestion(text) ? "luna" : null);
+  });
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS commands (
@@ -36,11 +48,12 @@ function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean
         DROP TABLE ping_commands;`);
     }
     db.exec(`CREATE TEMP TRIGGER enqueue_command AFTER INSERT ON messages
-      WHEN NEW.group_id = sandbox_group() AND NEW.kind IN ('conversation', 'extendedTextMessage')
-        AND award_command(NEW.content) IS NOT NULL
+      WHEN NEW.group_id = sandbox_group() AND (
+        (NEW.kind IN ('conversation', 'extendedTextMessage') AND award_command(NEW.content,NEW.from_me,NEW.sent_at_seconds) IS NOT NULL)
+        OR (NEW.kind='imageMessage' AND award_command(NEW.content,NEW.from_me,NEW.sent_at_seconds) IN ('preview','dev_write')))
       BEGIN
         INSERT INTO commands(group_id, message_id, command)
-          VALUES (NEW.group_id, NEW.whatsapp_message_id, award_command(NEW.content));
+          VALUES (NEW.group_id, NEW.whatsapp_message_id, award_command(NEW.content,NEW.from_me,NEW.sent_at_seconds));
       END;`);
     db.prepare(`UPDATE commands SET status='failed', failure='reply_uncertain', finished_at=unixepoch()
       WHERE group_id=? AND status='processing' AND reply_started_at IS NOT NULL`).run(group);
@@ -53,14 +66,19 @@ function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean
 }
 
 /** One serial worker per sandbox. Never automatically resend a possibly delivered reply. */
-export function createCommandQueue(db: DatabaseSync, group: string, query = queryAwards, classify?: typeof classifyLunaIntent) {
-  initializeCommands(db, group, Boolean(classify));
+export function createCommandQueue(
+  db: DatabaseSync, group: string, query = queryAwards, classify?: typeof classifyLunaIntent,
+  stageMedia?: (id: string) => Promise<boolean>, devWriter?: ReturnType<typeof createDevWriter>,
+) {
+  initializeCommands(db, group, Boolean(classify), Boolean(devWriter));
   const recent = db.prepare("SELECT count(*) AS n FROM luna_requests WHERE started_at > unixepoch()-60");
   const reserve = db.prepare("INSERT INTO luna_requests(command_id) VALUES (?)");
   const record = db.prepare("UPDATE luna_requests SET elapsed_ms=?, tokens=?, intent=? WHERE command_id=?");
   const previous = db.prepare("SELECT intent FROM luna_requests WHERE command_id=?");
 
   async function resolveIntent(id: number, text: string) {
+    if (isParticipantRegistration(text)) return "register";
+    if (isNominationRequest(text)) return "preview";
     const direct = parseAwardCommand(text);
     if (direct) return direct;
     const question = lunaQuestion(text);
@@ -84,7 +102,7 @@ export function createCommandQueue(db: DatabaseSync, group: string, query = quer
     }
   }
   const next = db.prepare(`
-    SELECT c.id, c.message_id, m.sender_id, m.from_me, m.content FROM commands c
+    SELECT c.id, c.command, c.message_id, m.sender_id, m.from_me, m.content FROM commands c
     JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
     WHERE c.group_id=? AND c.status='pending' ORDER BY c.id LIMIT 1
   `);
@@ -117,13 +135,40 @@ export function createCommandQueue(db: DatabaseSync, group: string, query = quer
           stage = "reaction";
           await channel.react(key, "🤖");
           stage = "classification";
-          const command = await resolveIntent(Number(job.id), String(job.content));
+          const command = job.command === "dev_write" || job.command === "category_help"
+            ? job.command : await resolveIntent(Number(job.id), String(job.content));
           stage = "reaction";
           if (command !== "ping") {
             stage = "query";
-            const response = command === "desconhecido"
-              ? "Ainda não entendi esse pedido. Posso consultar categorias, indicações ou ranking."
-              : await query(command);
+            let response: string;
+            if (command === "dev_write" && devWriter && key.fromMe) {
+              stage = "dev_write";
+              try {
+                const result = await devWriter(key.id);
+                response = `🧪 DEV · ${result.message}`;
+                if (result.status === "rejected") failure = "dev_rejected";
+              } catch {
+                failure = "dev_uncertain";
+                response = "🧪 DEV · Não consegui confirmar o cadastro. Confira a lista antes de tentar de novo.";
+              }
+            } else if (command === "category_help" || command === "dev_write") {
+              response = "Cadastro indisponível. Só a conta conectada pode cadastrar no modo DEV.";
+              failure = "dev_disabled";
+            } else if (command === "register") {
+              const result = db.prepare("SELECT registered FROM registration_results WHERE group_id=? AND message_id=?").get(group, key.id);
+              response = result?.registered ? "Seu perfil já foi identificado automaticamente pelo WhatsApp."
+                : "O WhatsApp ainda não forneceu todos os dados do seu perfil. Não envie seu número no grupo.";
+              if (!result?.registered) failure = "incomplete_registration";
+            } else if (command === "preview") {
+              const preview = await previewNomination(db, group, key.id, undefined, stageMedia);
+              response = preview.text;
+              if (!preview.valid) failure = "incomplete_preview";
+            } else if (command === "desconhecido") {
+              failure = "unknown_intent";
+              response = "Ainda não entendi esse pedido. Posso consultar categorias, indicações ou ranking.";
+            } else {
+              response = await query(command);
+            }
             if (channel !== transport) {
               retry.run(job.id);
               continue;
@@ -132,7 +177,6 @@ export function createCommandQueue(db: DatabaseSync, group: string, query = quer
             markReply.run(job.id);
             replyStarted = true;
             await channel.reply(key, String(job.content), response);
-            if (command === "desconhecido") failure = "unknown_intent";
             stage = "final_reaction";
           }
           await channel.react(key, failure ? "❌" : "👍");
