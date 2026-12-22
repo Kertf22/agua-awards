@@ -25,13 +25,14 @@ const sandbox = group && process.argv.includes("--sandbox")
 let currentSocket: ReturnType<typeof makeWASocket> | undefined;
 if (sandbox && process.stdin.isTTY) {
   createInterface({ input: process.stdin, terminal: false }).on("line", async line => {
-    if (line.trim() !== "teste") return;
+    const command = line.trim();
+    if (command !== "teste" && command !== "ping") return;
     if (!currentSocket) {
       console.log("Aguarde a conexão do WhatsApp.");
       return;
     }
     try {
-      console.log(await sandbox.run(currentSocket));
+      console.log(command === "ping" ? await sandbox.sendPing(currentSocket) : await sandbox.run(currentSocket));
     } catch {
       console.error("Teste inconclusivo: confira o grupo, a conexão e o ACK. Sem reenvio automático.");
     }
@@ -44,6 +45,10 @@ let saving = Promise.resolve();
 function stopListener(reason: string): never {
   log.error(reason);
   process.exit(1);
+}
+
+function reportQueueFailure() {
+  console.error("Falha na fila de testes. Verifique o SQLite antes de reiniciar a sandbox.");
 }
 
 function connectWhatsApp() {
@@ -69,7 +74,10 @@ function connectWhatsApp() {
       }
       try {
         const result = currentSocket === socket && sandbox?.capture(messages);
-        if (result) console.log("Meu only · SQLite de testes", result);
+        if (result) {
+          console.log("Meu only · SQLite de testes", result);
+          if (result.inserted) void sandbox?.queue.drain().catch(reportQueueFailure);
+        }
       } catch {
         console.error("Falha ao gravar no banco de testes.");
       }
@@ -90,7 +98,8 @@ function connectWhatsApp() {
             await sandbox.verify(socket);
             if (closed) return;
             currentSocket = socket;
-            console.log("Sandbox ativa. Digite teste para validar o Meu only.");
+            void sandbox.startWorker(socket).catch(reportQueueFailure);
+            console.log("Sandbox ativa. Digite teste ou ping para validar o Meu only.");
           } catch {
             if (currentSocket === socket) currentSocket = undefined;
             console.error("Sandbox desativada: não foi possível validar o Meu only.");
@@ -111,7 +120,10 @@ function connectWhatsApp() {
     }
     if (connection !== "close") return;
     closed = true;
-    currentSocket = undefined;
+    if (currentSocket === socket) {
+      sandbox?.queue.disconnect();
+      currentSocket = undefined;
+    }
     const error = lastDisconnect?.error;
     const output = error && "output" in error ? error.output : undefined;
     const code = output && typeof output === "object" && "statusCode" in output

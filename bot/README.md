@@ -31,6 +31,18 @@ Com o listener parado, defina `WHATSAPP_TEST_GROUP_JID` em `bot/.env.test` com o
 
 Aguarde “Sandbox ativa” e digite `teste` + Enter no terminal do listener (não no WhatsApp). Isso aciona um único teste real: texto, resposta citada e reação 👍. A cada execução o nome e o ID são validados novamente. O teste exige ACK do servidor para cada envio e verifica a citação no banco. ACK não comprova leitura por outro aparelho. Se faltar confirmação, confira o grupo antes de repetir. A reconexão não dispara testes. Ctrl+C e `npm start` voltam ao modo apenas principal.
 
+## Comando `!agua ping` (somente sandbox)
+
+Depois de “Sandbox ativa”, envie `!agua ping` no **Meu only** ou digite `ping` no terminal do listener para enviar uma vez. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
+
+Apenas textos novos com o comando exato (sem distinguir maiúsculas e espaços nas pontas) entram na fila. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os pings do banco de testes.
+
+Após reiniciar, o worker retoma pendentes e interrompidos. Uma interrupção entre ACK e persistência pode repetir uma reação; mensagens duplicadas não criam outro comando. Falhas finais não são reenviadas automaticamente. Para ver o histórico sem exibir conversas:
+
+```sh
+sqlite3 -readonly data/test-messages.sqlite 'SELECT id,status,attempts,datetime(started_at,"unixepoch","localtime"),failure FROM ping_commands ORDER BY id DESC LIMIT 20;'
+```
+
 ## Captura, logs e visualização
 
 ```mermaid

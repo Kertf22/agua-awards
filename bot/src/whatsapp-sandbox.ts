@@ -1,3 +1,4 @@
+import { createPingQueue } from "./ping-queue.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { generateMessageIDV2, type BinaryNode, type WASocket, type WAMessage } from "baileys";
@@ -43,10 +44,26 @@ async function sendWithAck(socket: WASocket, group: string, content: Parameters<
 export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined) {
   const group = testGroupJid(main, candidate);
   const capture = createGroupInbox(db, group);
+  const queue = createPingQueue(db, group);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
   return {
     capture,
+    queue,
+    startWorker(socket: WASocket) {
+      return queue.connect({
+        verify: () => verifyTestGroup(socket, group),
+        async react(key, text) {
+          await sendWithAck(socket, group, { react: { key, text } });
+          console.log(`Meu only · reação ${text} confirmada pelo servidor`);
+        },
+      });
+    },
+    async sendPing(socket: WASocket) {
+      await verifyTestGroup(socket, group);
+      await sendWithAck(socket, group, { text: "!agua ping" });
+      return "Ping enviado ao Meu only. Aguardando execução pela fila.";
+    },
     verify: (socket: WASocket) => verifyTestGroup(socket, group),
     async run(socket: WASocket) {
       if (active) return "Teste já em andamento.";
