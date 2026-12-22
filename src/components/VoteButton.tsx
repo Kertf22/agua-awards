@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { voteForNominee } from "@/app/actions";
 
 export function VoteButton({ nomineeId, score }: { nomineeId: string; score: number }) {
-  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [selectedScore, setSelectedScore] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ message: string; success: boolean } | null>(null);
@@ -23,7 +21,6 @@ export function VoteButton({ nomineeId, score }: { nomineeId: string; score: num
       try {
         const result = await voteForNominee(nomineeId, value);
         setNotice({ message: result.message, success: result.ok });
-        if (result.ok) startTransition(() => router.refresh());
       } catch {
         setNotice({ message: "Não foi possível registrar sua nota. Tente novamente.", success: false });
       }

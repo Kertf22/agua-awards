@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { notifyChange } from "@/lib/notify-change";
 import { randomUUID } from "node:crypto";
 import { UTApi } from "uploadthing/server";
 import {
@@ -102,7 +102,7 @@ export async function voteForNominee(
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
   const applied = await applyVote(nomineeId, user.id, score);
   if (applied === "missing") return { ok: false, message: "Indicação não encontrada." };
-  revalidatePath("/", "layout");
+  notifyChange();
 
   return { ok: true, message: "Voto registrado!" };
 }
@@ -151,7 +151,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
     createdAt: new Date().toISOString(),
   }, user.id, category.nomineeType);
   if (!inserted) return { ok: false, message: "A categoria mudou. Atualize a página e tente novamente." };
-  revalidatePath("/", "layout");
+  notifyChange();
   return {
     ok: true,
     message: `“${nomineeTitle}” entrou em ${category.name}.`,
@@ -193,6 +193,6 @@ export async function createCategory(
     nomineeType,
     createdAt: new Date().toISOString(),
   }, user.id);
-  revalidatePath("/", "layout");
+  notifyChange();
   return { ok: true, message: `Categoria “${name}” criada!`, slug };
 }

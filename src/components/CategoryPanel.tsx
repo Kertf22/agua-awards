@@ -1,13 +1,10 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
 import type { Category } from "@/lib/types";
 import { SubmitNomineeForm } from "./EnviarForms";
 
 export function CategoryPanel({ category, children }: { category: Category; children: ReactNode }) {
-  const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -25,7 +22,6 @@ export function CategoryPanel({ category, children }: { category: Category; chil
             onSuccess={() => {
               setSaved(true);
               setEditing(false);
-              startRefresh(() => router.refresh());
             }}
           />
         </section>
@@ -44,13 +40,8 @@ export function CategoryPanel({ category, children }: { category: Category; chil
               + Adicionar indicação
             </button>
           </div>
-          {saved && !refreshing && <p role="status" className="text-sm text-water-dark">Indicação adicionada.</p>}
-          {refreshing ? (
-            <div role="status" className="flex items-center gap-3 py-4 text-sm text-water-dark">
-              <span aria-hidden="true" className="size-5 animate-spin rounded-full border-2 border-water/30 border-t-water-dark" />
-              Carregando indicações…
-            </div>
-          ) : children}
+          {saved && <p role="status" className="text-sm text-water-dark">Indicação adicionada.</p>}
+          {children}
         </div>
       )}
     </div>

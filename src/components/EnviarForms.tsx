@@ -34,7 +34,6 @@ export function SubmitNomineeForm({
   defaultCategoryId?: string;
   onSuccess?: () => void;
 }) {
-  const router = useRouter();
   const id = useId();
   const initialCategoryId = defaultCategoryId ?? (categories.length === 1 ? categories[0].id : "");
   const [categoryId, setCategoryId] = useState(initialCategoryId);
@@ -70,8 +69,7 @@ export function SubmitNomineeForm({
         form.reset();
         setPreview(null);
         setCategoryId(initialCategoryId);
-        if (onSuccess) onSuccess();
-        else router.refresh();
+        onSuccess?.();
       }
     });
   }
@@ -223,7 +221,6 @@ export function CreateCategoryForm() {
         // Categoria criada: vai direto pra página dela, onde dá pra
         // enviar a primeira indicação já com a categoria pré-selecionada.
         if (res.slug) router.push(`/categorias/${res.slug}`);
-        else router.refresh();
       }
     });
   }

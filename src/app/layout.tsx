@@ -3,6 +3,7 @@ import { Instrument_Sans } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Droplet } from "@/components/Droplet";
+import { RealtimeUpdates } from "@/components/RealtimeUpdates";
 import "./globals.css";
 import { currentUser } from "@/lib/user";
 import { enter } from "./user-actions";
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${body.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col bg-foam text-ink">
+        <RealtimeUpdates />
         <Suspense fallback={<p className="m-auto p-6" role="status">Carregando…</p>}>
           <SessionLayout>{children}</SessionLayout>
         </Suspense>

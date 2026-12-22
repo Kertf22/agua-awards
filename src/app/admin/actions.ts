@@ -1,12 +1,11 @@
 "use server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { notifyChange } from "@/lib/notify-change";
 import { endAdminSession, requireAdmin, startAdminSession } from "@/lib/admin";
 import { ensureDatabase, getPool, slugify } from "@/lib/db";
 
 function field(data: FormData, key: string) { return String(data.get(key) ?? "").trim(); }
-function refresh() { revalidatePath("/", "layout"); }
 export async function login(data: FormData) {
   const user = field(data, "username");
   const supplied = Buffer.from(field(data, "password"));
@@ -30,7 +29,7 @@ export async function updateSeasonResults(data: FormData) {
   await requireAdmin();
   await ensureDatabase();
   await getPool().query("UPDATE seasons SET results_at = $1 WHERE id = $2", [resultsDate(data), field(data, "id")]);
-  refresh();
+  notifyChange();
 }
 
 export async function createSeason(data: FormData) {
@@ -46,7 +45,7 @@ export async function createSeason(data: FormData) {
     await client.query("INSERT INTO seasons (id, name, active, results_at) VALUES ($1, $2, true, $3)", [randomUUID(), name, resultsAt]);
     await client.query("COMMIT");
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
-  refresh();
+  notifyChange();
 }
 export async function updateCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
@@ -55,7 +54,7 @@ export async function updateCategory(data: FormData) {
   const nomineeType = field(data, "nomineeType");
   if (nomineeType !== "text" && nomineeType !== "image") return;
   await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
-  refresh();
+  notifyChange();
 }
 export async function addCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
@@ -64,18 +63,18 @@ export async function addCategory(data: FormData) {
   const nomineeType = field(data, "nomineeType");
   if (nomineeType !== "text" && nomineeType !== "image") return;
   await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji, nominee_type) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5,$6)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆", nomineeType]);
-  refresh();
+  notifyChange();
 }
 export async function deleteCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
-  await getPool().query("DELETE FROM categories WHERE id=$1 AND season_id=(SELECT id FROM seasons WHERE active)", [field(data,"id")]); refresh();
+  await getPool().query("DELETE FROM categories WHERE id=$1 AND season_id=(SELECT id FROM seasons WHERE active)", [field(data,"id")]); notifyChange();
 }
 export async function updateNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const title = field(data,"title").slice(0,280); if (title.length < 2) throw new Error("Título inválido.");
-  await getPool().query("UPDATE nominees SET title=$1, author=$2 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,40) || "Anônimo",field(data,"id")]); refresh();
+  await getPool().query("UPDATE nominees SET title=$1, author=$2 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,40) || "Anônimo",field(data,"id")]); notifyChange();
 }
 export async function deleteNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
-  await getPool().query("DELETE FROM nominees WHERE id=$1 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [field(data,"id")]); refresh();
+  await getPool().query("DELETE FROM nominees WHERE id=$1 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [field(data,"id")]); notifyChange();
 }
