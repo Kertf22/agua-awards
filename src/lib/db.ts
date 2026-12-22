@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Pool, type PoolClient } from "pg";
+import { isDevPreviewDatabase } from "./dev-database";
 import { cleanCategoryName } from "./participation";
 import type {
   Category,
@@ -44,6 +45,10 @@ export function getPool(): Pool {
   if (!globalForPool.__aguaAwardsPool) {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("DATABASE_URL não definida.");
+    // A Vercel herda a URL geral de Preview se faltar a variável da branch.
+    if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "dev" && !isDevPreviewDatabase()) {
+      throw new Error("Preview dev exige o banco testing e DEV_PREVIEW_ENABLED=1.");
+    }
     globalForPool.__aguaAwardsPool = new Pool({
       connectionString,
       max: 5,
