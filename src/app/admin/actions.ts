@@ -1,6 +1,7 @@
 "use server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { currentUser } from "@/lib/user";
+import { isDevDatabase } from "@/lib/dev-database";
 import { cleanCategoryName, participationError } from "@/lib/participation";
 import { redirect } from "next/navigation";
 import { notifyChange } from "@/lib/notify-change";
@@ -11,10 +12,13 @@ function field(data: FormData, key: string) { return String(data.get(key) ?? "")
 export async function login(data: FormData) {
   const user = field(data, "username");
   const supplied = Buffer.from(field(data, "password"));
-  const expected = Buffer.from(process.env.ADMIN_PASSWORD || "123456");
-  if (user !== "admin" || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) redirect("/admin?erro=login");
+  const expected = Buffer.from(process.env.ADMIN_PASSWORD?.trim() ?? "");
+  const whatsapp = isDevDatabase() && field(data, "painel") === "whatsapp";
+  if (!expected.length || user !== "admin" || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+    redirect(whatsapp ? "/admin?erro=login&painel=whatsapp" : "/admin?erro=login");
+  }
   await startAdminSession();
-  redirect("/admin");
+  redirect(whatsapp ? "/admin/whatsapp" : "/admin");
 }
 export async function logout() { await endAdminSession(); redirect("/admin"); }
 function resultsDate(data: FormData) {

@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { isDevDatabase } from "@/lib/dev-database";
 import { isAdmin } from "@/lib/admin";
 import { ensureDatabase, getPool, readDatabase } from "@/lib/db";
 import { addCategory, createSeason, deleteCategory, deleteNominee, login, logout, updateCategory, updateNominee, updateSeasonResults } from "./actions";
@@ -7,10 +9,10 @@ const input = "w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-in
 const button = "rounded-lg bg-water-dark px-4 py-2 font-semibold text-foam";
 const card = "rounded-lg bg-card p-5";
 
-export default async function AdminPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ erro?: string; painel?: string }> }) {
   if (!(await isAdmin())) {
     const params = await searchParams;
-    return <main className="mx-auto max-w-md px-4 py-12"><h1 className="page-title mb-6">Admin</h1><form action={login} className={`${card} space-y-4`}><label className="block">Usuário<input className={input} name="username" autoComplete="username" required /></label><label className="block">Senha<input className={input} name="password" type="password" autoComplete="current-password" required /></label>{params.erro && <p role="alert">Usuário ou senha inválidos.</p>}<button className={button}>Entrar</button></form></main>;
+    return <main className="mx-auto max-w-md px-4 py-12"><h1 className="page-title mb-6">Admin</h1><form action={login} className={`${card} space-y-4`}>{params.painel === "whatsapp" && <input type="hidden" name="painel" value="whatsapp" />}<label className="block">Usuário<input className={input} name="username" autoComplete="username" required /></label><label className="block">Senha<input className={input} name="password" type="password" autoComplete="current-password" required /></label>{params.erro && <p role="alert">Usuário ou senha inválidos.</p>}<button className={button}>Entrar</button></form></main>;
   }
   await ensureDatabase();
   const [db, seasons] = await Promise.all([
@@ -21,6 +23,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return <main className="mx-auto max-w-5xl space-y-8 px-4 py-10">
     {erro && <p role="alert" className="text-coral-ink">{erro}</p>}
     <header className="flex items-center justify-between"><h1 className="page-title">Painel admin</h1><form action={logout}><button className={button}>Sair</button></form></header>
+    {isDevDatabase() && (
+      <Link href="/admin/whatsapp" className="flex items-center justify-between gap-4 border-l-4 border-water-dark bg-[#e4ebdf] p-5 text-water-dark hover:bg-[#dbe6d7]">
+        <span><strong className="block text-xl">WhatsApp · Meu only</strong>Participantes, permissões e histórico de envios</span>
+        <span aria-hidden className="text-2xl">→</span>
+      </Link>
+    )}
     <section className={`${card} space-y-4`}>
       <h2 className="text-2xl font-bold">Temporadas</h2>
       <p>Uma nova temporada começa vazia e arquiva a atual com suas categorias, indicações e votos.</p>

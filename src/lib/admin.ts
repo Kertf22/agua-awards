@@ -6,11 +6,11 @@ const COOKIE = "agua-admin";
 function signature(value: string) {
   const secret = process.env.ADMIN_SESSION_SECRET;
   if (!secret || secret.length < 32) throw new Error("Configure ADMIN_SESSION_SECRET com pelo menos 32 caracteres.");
-  return createHmac("sha256", secret).update(value).digest("hex");
+  return createHmac("sha256", secret).update("admin-v2:").update(value).digest("hex");
 }
 export async function isAdmin() {
   const token = (await cookies()).get(COOKIE)?.value;
-  if (!token) return false;
+  if (!token || !process.env.ADMIN_PASSWORD?.trim()) return false;
   const [expires, mac] = token.split(".");
   if (!expires || !mac || !/^\d+$/.test(expires) || !/^[a-f0-9]{64}$/.test(mac)) return false;
   await io();

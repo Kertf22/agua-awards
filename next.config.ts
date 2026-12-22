@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "5mb",
     },
   },
+  // Never ship the local WhatsApp session, media or participant database.
+  outputFileTracingExcludes: {
+    "/*": ["./bot/data/**/*", "./bot/.env*"],
+    "next-server": ["./bot/data/**/*", "./bot/.env*"],
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
