@@ -13,12 +13,13 @@ export async function login(data: FormData) {
   const user = field(data, "username");
   const supplied = Buffer.from(field(data, "password"));
   const expected = Buffer.from(process.env.ADMIN_PASSWORD?.trim() ?? "");
-  const whatsapp = isDevDatabase() && field(data, "painel") === "whatsapp";
+  const section = field(data, "secao");
+  const tab = section === "temporadas" || (section === "participantes" && isDevDatabase()) ? section : null;
   if (!expected.length || user !== "admin" || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
-    redirect(whatsapp ? "/admin?erro=login&painel=whatsapp" : "/admin?erro=login");
+    redirect(tab ? `/admin?erro=login&secao=${tab}` : "/admin?erro=login");
   }
   await startAdminSession();
-  redirect(whatsapp ? "/admin/whatsapp" : "/admin");
+  redirect(tab ? `/admin?secao=${tab}` : "/admin");
 }
 export async function logout() { await endAdminSession(); redirect("/admin"); }
 function resultsDate(data: FormData) {
@@ -53,36 +54,35 @@ export async function createSeason(data: FormData) {
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
   notifyChange();
 }
-function categoryFailure(error: unknown): never {
+function categoryFailure(error: unknown) {
   const reason = participationError(error);
   if (!reason) throw error;
-  redirect(`/admin?erro=${encodeURIComponent(reason)}`);
+  return reason;
 }
 
 export async function updateCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const id = field(data, "id"); const name = field(data, "name").slice(0, 60);
-  if (name.length < 3) throw new Error("Nome inválido.");
+  if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image") return;
-  if (!cleanCategoryName(name)) redirect("/admin?erro=Nome+inválido");
+  if (nomineeType !== "text" && nomineeType !== "image") return "Selecione o tipo de indicação.";
   try {
     await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
-  } catch (error) { categoryFailure(error); }
+  } catch (error) { return categoryFailure(error); }
   notifyChange();
 }
 export async function addCategory(data: FormData) {
   await requireAdmin(); await ensureDatabase();
-  const name = field(data,"name").slice(0,60); if (name.length < 3) throw new Error("Nome inválido.");
+  const name = field(data,"name").slice(0,60);
+  if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const slug = `${slugify(name) || "categoria"}-${randomUUID().slice(0,8)}`;
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image") return;
+  if (nomineeType !== "text" && nomineeType !== "image") return "Selecione o tipo de indicação.";
   const creator = await currentUser();
   if (!creator) redirect("/");
-  if (!cleanCategoryName(name)) redirect("/admin?erro=Nome+inválido");
   try {
     await getPool().query("INSERT INTO categories (id, season_id, slug, name, description, emoji, nominee_type, created_by) VALUES ($1,(SELECT id FROM seasons WHERE active),$2,$3,$4,$5,$6,$7)", [randomUUID(),slug,name,field(data,"description").slice(0,200),field(data,"emoji").slice(0,8) || "🏆", nomineeType,creator.id]);
-  } catch (error) { categoryFailure(error); }
+  } catch (error) { return categoryFailure(error); }
   notifyChange();
 }
 export async function deleteCategory(data: FormData) {
@@ -92,7 +92,7 @@ export async function deleteCategory(data: FormData) {
 export async function updateNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const title = field(data,"title").slice(0,280); if (title.length < 2) throw new Error("Título inválido.");
-  await getPool().query("UPDATE nominees SET title=$1, author=$2 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,40) || "Anônimo",field(data,"id")]); notifyChange();
+  await getPool().query("UPDATE nominees SET title=$1, author=$2 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,60) || "Anônimo",field(data,"id")]); notifyChange();
 }
 export async function deleteNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
