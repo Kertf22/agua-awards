@@ -1,0 +1,22 @@
+{
+  "name": "agua-whatsapp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/whatsapp-listener.ts",
+    "messages": "node --env-file-if-exists=.env src/view-messages.ts",
+    "groups": "npm start -- --groups",
+    "test": "node --test test/*.test.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "baileys": "7.3.0",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "5"
+  }
+}

@@ -1,0 +1,50 @@
+# Captura local do WhatsApp
+
+Use Node 24 LTS e Bun. Na pasta `bot/`, com uma única instância por sessão:
+
+```sh
+bun install --frozen-lockfile
+npm run groups
+```
+
+Escaneie o QR pelo menu Aparelhos conectados do WhatsApp. Esse modo lista nomes e IDs no terminal e encerra sem abrir o banco. Não compartilhe a tela, o QR nem a sessão. Baileys é um cliente não oficial e pode haver restrições à conta.
+
+Crie `bot/.env` com uma linha, substituindo o exemplo pelo ID exato:
+
+```dotenv
+WHATSAPP_GROUP_JID=123456789@g.us
+```
+
+Rode `npm start` dentro de `bot/` e mantenha o Mac acordado. Encerre com Ctrl+C antes de trocar o grupo ou listar novamente. Para verificar a captura sem imprimir mensagens:
+
+```sh
+sqlite3 data/messages.sqlite 'SELECT count(*) FROM messages;'
+```
+
+A sessão vinculada tem acesso à conta inteira. O listener filtra por grupo antes de inserir no SQLite. Registra texto, legendas, IDs, tipo, horário e referência de resposta quando disponíveis nos eventos messages.upsert. Não baixa mídia nem importa histórico completo. Pode haver lacunas após desconexões. Não envia respostas.
+
+Avise o grupo antes de ativar. `data/` contém credenciais e banco locais sem criptografia própria, ignorados pelo Git. Não há expurgo automático, nem ao trocar de grupo ou apagar mensagens no WhatsApp. Defina a retenção antes do uso contínuo. Para refazer o pareamento, pare o processo, desvincule o aparelho no celular e remova apenas `data/session/`.
+
+## Captura, logs e visualização
+
+```mermaid
+flowchart TD
+  WA[WhatsApp] -->|WebSocket| B[Baileys]
+  B -->|messages.upsert| F{Grupo configurado?}
+  F -->|Não| D[Ignorar]
+  F -->|Sim| T[Normalizar e inserir em lote]
+  T -->|Transação e deduplicação| DB[(data/messages.sqlite)]
+  DB -->|Após COMMIT: contagens| L[Pino]
+  T -->|Erro: rollback e parada| L
+  B -->|Conexão e reconexão| L
+  L --> C[Terminal]
+  L --> A[data/bot.log]
+  DB -->|Somente leitura| V[npm run messages]
+  V --> M[Últimas 20 do grupo no terminal]
+```
+
+`npm start` mostra eventos operacionais e grava JSON por linha em `data/bot.log`. `inserted` conta mensagens novas e `duplicates` conta reentregas. Acompanhe com `tail -f data/bot.log`. O arquivo cresce sem rotação automática. O logger não recebe mensagens, remetentes, QR ou dados de sessão. Não redirecione toda a saída do terminal para arquivo: o QR aparece nele durante o pareamento.
+
+Em outro terminal, na pasta `bot/`, rode `npm run messages` após iniciar a captura. É uma consulta pontual, não uma transmissão ao vivo. Exibe horário local, autor, tipo e texto ou legenda. O autor pode ser um identificador do WhatsApp. Não envia confirmação de leitura. Evite compartilhar essa tela.
+
+Validação offline: `npm run check && npm test`.
