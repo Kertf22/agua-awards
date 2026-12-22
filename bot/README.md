@@ -35,7 +35,7 @@ Aguarde “Sandbox ativa” e digite `teste` + Enter no terminal do listener (n�
 
 Com o Next.js rodando e o esquema do PostgreSQL já inicializado, configure o mesmo segredo aleatório em `MCP_ACCESS_TOKEN` no `.env.local` da raiz e no `bot/.env`. Adicione `MCP_URL=http://127.0.0.1:3000/api/mcp` em `bot/.env`. Não versione esses arquivos. Se mudar a porta, atualize a URL.
 
-Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e expõe apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
+Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e com o token de leitura permite apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
 
 ## Meu only com GPT-6 Luna (opcional)
 
@@ -44,6 +44,44 @@ Execute `npm run sandbox:luna` **no lugar de** `npm run sandbox`, nunca em paral
 Envie `!agua quais categorias temos este ano?` no Meu only ou digite a mesma linha no terminal do listener. Comandos diretos continuam locais. Apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
 
 Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guarda a tentativa, a intenção validada, o tempo e o total de tokens informado pelo Pi (não é uma fatura). Se o modelo falhar, a fila registra a falha e continua. Para voltar a comandos diretos, encerre com Ctrl+C e rode `npm run sandbox`.
+
+## Gravações no DEV pelo Meu only
+
+1. Na raiz, com `DATABASE_URL` de DEV e uma temporada ativa, rode `node --env-file=.env.development.local scripts/prepare-dev-whatsapp.mjs`. O script verifica a URL e o banco conectado antes de migrar.
+2. Configure o mesmo segredo aleatório `MCP_DEV_WRITE_TOKEN` em `.env.development.local` e `bot/.env.test`, diferente de `MCP_ACCESS_TOKEN`. Não o defina em produção. Rode o site com `bun run dev`.
+3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Meu only**. Os demais ficam em modo de prévia. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
+
+Comandos novos da conta conectada gravam diretamente no banco `testing`, sem confirmação adicional:
+
+- `!agua criar categoria texto Frase do ano` ou `!agua criar categoria imagem Melhores fotos`.
+- Responda a uma frase capturada com `!agua indica essa frase para Frase do ano`.
+- Responda à figurinha com `!agua indica essa figurinha para Piores figurinhas` ou envie uma foto com a legenda `!agua indica na categoria Melhores fotos`.
+
+A resposta de sucesso começa com **🧪 DEV**. Não há publicação automática de prévias antigas. A identificação usa o perfil da conta conectada; se o telefone já pertencer a uma conta do site, o cadastro é bloqueado até verificação. No site em DEV (`testing`), entre só com o telefone cadastrado. O prefixo +55 79 é editável. O site procura o número exato primeiro e aceita também um celular brasileiro com o nono dígito quando o WhatsApp usa o formato antigo. Isso não verifica posse do telefone; mantenha o DEV privado.
+
+A gravação guarda um recibo por mensagem, sem incluir JID, e protege contra reentregas. O banco impede duplicatas de mídia por bytes entre envios do bot na mesma categoria. A mídia fica no PostgreSQL de DEV. A rota `/api/dev-media/[id]` exige sessão de um participante cadastrado, mesmo com o link direto. O bot não envia os arquivos para UploadThing ou IA. Excluir a indicação remove a mídia. Não exponha o site de desenvolvimento na internet.
+
+Testes isolados: na raiz, `bun scripts/test-dev-whatsapp.mjs` e `node scripts/test-participation.mjs` criam e descartam clusters locais (requerem `initdb` e `pg_ctl`).
+
+## Diagnóstico de captura no Meu only
+
+No terminal do listener, `diagnostico` confirma o grupo e pede ao celular até 20 mensagens anteriores a uma mensagem de referência. Envia uma referência visível se não houver uma dos últimos 30 minutos. O histórico sob demanda serve apenas para contagem: não é gravado nem reexecutado. Um retorno vazio não prova que a mensagem nunca foi enviada.
+
+Para diagnosticar uma tentativa ao vivo, compare os eventos `Meu only · pacote recebido` (transporte), `lote recebido` (Baileys), `conteúdo recuperado` (atualização de evento incompleto) e o painel da fila. Os logs não incluem texto, identificadores ou chaves de mídia. Na reconexão, até 500 eventos do grupo configurado aguardam a validação antes de entrar na sandbox.
+
+## Cadastro e mídias no Meu only (modo de prévia, sem escrita DEV)
+
+- Não é necessário se cadastrar no chat. Após validar o Meu only, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. O antigo `!agua cadastro` apenas informa o estado; o texto enviado não define o nome. O registro não cria nem associa uma conta do site.
+- Para imagem ou figurinha, responda a ela com `!agua indica na categoria Piores figurinhas`. Uma foto também pode levar o comando na própria legenda. Apenas indicações explícitas em categoria de imagem baixam o arquivo (WebP, JPEG ou PNG, até 4 MB). Use uma das últimas 100 mídias disponíveis desde a conexão e reenvie se necessário. Mídias de visualização única não são baixadas.
+- Arquivos de prévia ficam apenas no SQLite local. A limpeza de anexos com 24 h ou mais ocorre ao iniciar a sandbox ou preparar outro anexo. Nenhuma mídia vai para a IA, UploadThing ou banco da premiação por esse fluxo. Não compartilhe `data/` nem os backups: incluem contatos, mensagens e arquivos privados.
+
+## Simulação de indicação (Meu only)
+
+Responda a uma mensagem que o bot já capturou com `!agua indica essa frase para Frase do ano`, ou selecione uma pessoa na lista de menções do WhatsApp e envie `!agua indica @pessoa na categoria Nome da categoria`. Uma menção digitada como texto simples não identifica o participante. Para o teste sintético, digite `simular` no terminal do listener: serão enviados uma frase de teste e um comando citando essa frase.
+
+O bot recupera o original **somente no grupo de testes**, não usa o texto embutido da citação e consulta a lista de categorias via MCP. O nome ou slug deve corresponder sem ambiguidade. A prévia indica quem solicitou, o autor da citação e/ou a pessoa mencionada. Nomes de exibição são informativos, não comprovam identidade. Se não houver nome disponível, usa um identificador parcial. O SQLite da sandbox armazena esses nomes e metadados de menções; esse fluxo não chama a Luna nem cria indicações no PostgreSQL.
+
+👍 significa prévia completa, não cadastro. ❌ com `incomplete_preview` indica contexto insuficiente, categoria ausente ou ambígua, tipo incompatível ou arquivo indisponível.
 
 ## Comandos no Meu only (somente sandbox)
 
@@ -58,7 +96,7 @@ Depois de “Sandbox ativa”, envie um comando no **Meu only** ou digite apenas
 
 As consultas dependem do servidor MCP local e não usam IA. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
 
-Apenas textos novos com o comando exato (sem distinguir maiúsculas e espaços nas pontas) entram na fila. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os comandos do banco de testes. A primeira inicialização migra o histórico da tabela `ping_commands` para `commands` sem reprocessar pings concluídos.
+Entram na fila os comandos de texto novos e as indicações em legendas de imagens. Reentregas do mesmo ID não criam outro comando. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os comandos do banco de testes. A primeira inicialização migra o histórico da tabela `ping_commands` para `commands` sem reprocessar pings concluídos.
 
 Após reiniciar, o worker retoma pendentes e interrompidos. Uma interrupção entre ACK e persistência pode repetir uma reação; mensagens duplicadas não criam outro comando. Falhas finais não são reenviadas automaticamente. Se houve interrupção após o início do envio de texto, a fila registra `reply_uncertain` em vez de arriscar uma resposta duplicada. Para ver o histórico sem exibir conversas:
 
