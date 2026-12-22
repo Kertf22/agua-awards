@@ -1,5 +1,5 @@
 import { createCommandQueue } from "./command-queue.ts";
-import { parseAwardCommand } from "./award-commands.ts";
+import { classifyLunaIntent, lunaQuestion } from "./luna-intent.ts";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { generateMessageIDV2, type BinaryNode, type WASocket, type WAMessage } from "baileys";
@@ -42,10 +42,10 @@ async function sendWithAck(socket: WASocket, group: string, content: Parameters<
 }
 
 /** One opt-in test inbox on the existing connection, backed by a dedicated database. */
-export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined) {
+export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined, enableLuna = false) {
   const group = testGroupJid(main, candidate);
   const capture = createGroupInbox(db, group);
-  const queue = createCommandQueue(db, group);
+  const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
   return {
@@ -64,7 +64,8 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
         },
       });
     },
-    async sendCommand(socket: WASocket, command: NonNullable<ReturnType<typeof parseAwardCommand>>) {
+    async sendCommand(socket: WASocket, command: string) {
+      if (!lunaQuestion(`!agua ${command}`)) throw new Error("Comando inválido");
       await verifyTestGroup(socket, group);
       await sendWithAck(socket, group, { text: `!agua ${command}` });
       return "Comando enviado ao Meu only. Aguardando execução pela fila.";

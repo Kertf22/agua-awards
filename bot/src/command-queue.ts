@@ -1,3 +1,4 @@
+import { lunaQuestion, type classifyLunaIntent } from "./luna-intent.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { WAMessageKey } from "baileys";
 import { parseAwardCommand, queryAwards } from "./award-commands.ts";
@@ -8,9 +9,9 @@ type CommandTransport = {
   reply: (key: WAMessageKey, original: string, text: string) => Promise<void>;
 };
 
-function initializeCommands(db: DatabaseSync, group: string) {
+function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean) {
   db.function("sandbox_group", () => group);
-  db.function("award_command", parseAwardCommand);
+  db.function("award_command", text => parseAwardCommand(text) ?? (enableLuna && lunaQuestion(text) ? "luna" : null));
   db.exec("BEGIN IMMEDIATE");
   try {
     db.exec(`CREATE TABLE IF NOT EXISTS commands (
@@ -23,7 +24,12 @@ function initializeCommands(db: DatabaseSync, group: string) {
       UNIQUE(group_id, message_id),
       FOREIGN KEY(group_id, message_id) REFERENCES messages(group_id, whatsapp_message_id)
     ) STRICT;
-    CREATE INDEX IF NOT EXISTS commands_pending ON commands(group_id, status, id);`);
+    CREATE INDEX IF NOT EXISTS commands_pending ON commands(group_id, status, id);
+    CREATE TABLE IF NOT EXISTS luna_requests (
+      command_id INTEGER PRIMARY KEY REFERENCES commands(id),
+      started_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      elapsed_ms INTEGER, tokens INTEGER, intent TEXT
+    ) STRICT;`);
     if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ping_commands'").get()) {
       db.exec(`INSERT INTO commands(id, group_id, message_id, command, status, attempts, created_at, started_at, finished_at, failure)
         SELECT id, group_id, message_id, 'ping', status, attempts, created_at, started_at, finished_at, failure FROM ping_commands;
@@ -47,8 +53,36 @@ function initializeCommands(db: DatabaseSync, group: string) {
 }
 
 /** One serial worker per sandbox. Never automatically resend a possibly delivered reply. */
-export function createCommandQueue(db: DatabaseSync, group: string, query = queryAwards) {
-  initializeCommands(db, group);
+export function createCommandQueue(db: DatabaseSync, group: string, query = queryAwards, classify?: typeof classifyLunaIntent) {
+  initializeCommands(db, group, Boolean(classify));
+  const recent = db.prepare("SELECT count(*) AS n FROM luna_requests WHERE started_at > unixepoch()-60");
+  const reserve = db.prepare("INSERT INTO luna_requests(command_id) VALUES (?)");
+  const record = db.prepare("UPDATE luna_requests SET elapsed_ms=?, tokens=?, intent=? WHERE command_id=?");
+  const previous = db.prepare("SELECT intent FROM luna_requests WHERE command_id=?");
+
+  async function resolveIntent(id: number, text: string) {
+    const direct = parseAwardCommand(text);
+    if (direct) return direct;
+    const question = lunaQuestion(text);
+    if (!classify || !question) throw new Error("Luna desativada ou comando inválido");
+    const cached = previous.get(id);
+    if (cached) {
+      const intent = cached.intent;
+      if (intent === "categorias" || intent === "indicacoes" || intent === "ranking" || intent === "desconhecido") return intent;
+      throw new Error("Classificação anterior interrompida");
+    }
+    if (Number(recent.get()?.n) >= 6) throw new Error("Limite local da Luna atingido");
+    reserve.run(id);
+    const start = Date.now();
+    try {
+      const result = await classify(question);
+      record.run(Date.now() - start, result.tokens, result.intent, id);
+      return result.intent;
+    } catch (error) {
+      record.run(Date.now() - start, null, null, id);
+      throw error;
+    }
+  }
   const next = db.prepare(`
     SELECT c.id, c.message_id, m.sender_id, m.from_me, m.content FROM commands c
     JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
@@ -82,11 +116,14 @@ export function createCommandQueue(db: DatabaseSync, group: string, query = quer
           await channel.verify();
           stage = "reaction";
           await channel.react(key, "🤖");
-          const command = parseAwardCommand(job.content);
-          if (!command) throw new Error("Comando não reconhecido");
+          stage = "classification";
+          const command = await resolveIntent(Number(job.id), String(job.content));
+          stage = "reaction";
           if (command !== "ping") {
             stage = "query";
-            const response = await query(command);
+            const response = command === "desconhecido"
+              ? "Ainda não entendi esse pedido. Posso consultar categorias, indicações ou ranking."
+              : await query(command);
             if (channel !== transport) {
               retry.run(job.id);
               continue;
@@ -95,12 +132,13 @@ export function createCommandQueue(db: DatabaseSync, group: string, query = quer
             markReply.run(job.id);
             replyStarted = true;
             await channel.reply(key, String(job.content), response);
+            if (command === "desconhecido") failure = "unknown_intent";
             stage = "final_reaction";
           }
-          await channel.react(key, "👍");
+          await channel.react(key, failure ? "❌" : "👍");
         } catch {
           failure = stage;
-          if (stage !== "group_verification" && channel === transport) {
+          if (stage !== "group_verification" && stage !== "final_reaction" && channel === transport) {
             try { await channel.react(key, "❌"); }
             catch { failure = `${stage}_and_error_feedback`; }
           }

@@ -6,6 +6,8 @@
     "start": "node --env-file-if-exists=.env src/whatsapp-listener.ts",
     "messages": "node --env-file-if-exists=.env src/view-messages.ts",
     "sandbox": "node --env-file=.env --env-file=.env.test src/whatsapp-listener.ts --sandbox",
+    "sandbox:luna": "npm run sandbox -- --luna",
+    "monitor:only": "node --env-file=.env.test src/only-monitor.ts",
     "groups": "npm start -- --groups",
     "test": "node --test test/*.test.ts",
     "monitor": "node --env-file-if-exists=.env src/inbox-monitor.ts",

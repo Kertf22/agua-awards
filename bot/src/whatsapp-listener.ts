@@ -1,3 +1,4 @@
+import { lunaQuestion } from "./luna-intent.ts";
 import { parseAwardCommand } from "./award-commands.ts";
 import { createInterface } from "node:readline";
 import { createWhatsappSandbox } from "./whatsapp-sandbox.ts";
@@ -20,13 +21,14 @@ const log = pino({ base: null, timestamp: pino.stdTimeFunctions.isoTime }, pino.
     Number(process.env.BOT_LOG_KEEP ?? 3)) },
 ]));
 const capture = group ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
+const enableLuna = process.argv.includes("--luna");
 const sandbox = group && process.argv.includes("--sandbox")
-  ? createWhatsappSandbox(new DatabaseSync("data/test-messages.sqlite"), group, process.env.WHATSAPP_TEST_GROUP_JID)
+  ? createWhatsappSandbox(new DatabaseSync("data/test-messages.sqlite"), group, process.env.WHATSAPP_TEST_GROUP_JID, enableLuna)
   : undefined;
 let currentSocket: ReturnType<typeof makeWASocket> | undefined;
 if (sandbox && process.stdin.isTTY) {
   createInterface({ input: process.stdin, terminal: false }).on("line", async line => {
-    const command = parseAwardCommand(`!agua ${line.trim()}`);
+    const command = parseAwardCommand(`!agua ${line.trim()}`) ?? (enableLuna && lunaQuestion(line));
     if (line.trim() !== "teste" && !command) return;
     if (!currentSocket) {
       console.log("Aguarde a conexão do WhatsApp.");
@@ -100,7 +102,7 @@ function connectWhatsApp() {
             if (closed) return;
             currentSocket = socket;
             void sandbox.startWorker(socket).catch(reportQueueFailure);
-            console.log("Sandbox ativa. Digite teste, ping, categorias, indicacoes ou ranking para validar o Meu only.");
+            console.log("Sandbox ativa · Meu only ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
           } catch {
             if (currentSocket === socket) currentSocket = undefined;
             console.error("Sandbox desativada: não foi possível validar o Meu only.");

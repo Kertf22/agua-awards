@@ -37,6 +37,14 @@ Com o Next.js rodando e o esquema do PostgreSQL já inicializado, configure o me
 
 Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e expõe apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
 
+## Meu only com GPT-6 Luna (opcional)
+
+Execute `npm run sandbox:luna` **no lugar de** `npm run sandbox`, nunca em paralelo. Requer o CLI `pi` no PATH autenticado no provedor `openai-codex`, com o modelo `gpt-6-luna` disponível. O nível de raciocínio é `low`, sem fallback. Em outro painel, `npm run monitor:only` mostra métricas locais do Meu only a cada dois segundos. Não abre uma conexão nova. A hora no painel indica a atualização do SQLite, não a saúde da conexão.
+
+Envie `!agua quais categorias temos este ano?` no Meu only ou digite a mesma linha no terminal do listener. Comandos diretos continuam locais. Apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
+
+Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guarda a tentativa, a intenção validada, o tempo e o total de tokens informado pelo Pi (não é uma fatura). Se o modelo falhar, a fila registra a falha e continua. Para voltar a comandos diretos, encerre com Ctrl+C e rode `npm run sandbox`.
+
 ## Comandos no Meu only (somente sandbox)
 
 Depois de “Sandbox ativa”, envie um comando no **Meu only** ou digite apenas o nome no terminal do listener (por exemplo, `categorias`).
