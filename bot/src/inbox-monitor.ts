@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { createListenerMetrics } from "./listener-metrics.ts";
 import { DatabaseSync } from "node:sqlite";
 import { parseGroupJid } from "./group-inbox.ts";
 
@@ -10,6 +12,33 @@ const recent = db.prepare(`
   SELECT time(sent_at_seconds, 'unixepoch', 'localtime') AS sent, kind, from_me
   FROM messages WHERE group_id = ? ORDER BY rowid DESC LIMIT 5
 `);
+
+const logPath = "data/bot.log";
+const readMetrics = createListenerMetrics(logPath);
+let nextProbe = 0;
+let writer = "não verificado";
+
+function renderMetrics(now: number) {
+  if (now >= nextProbe) {
+    const probe = spawnSync("lsof", ["-Fpa", logPath], { encoding: "utf8", timeout: 1000 });
+    nextProbe = now + 10_000;
+    if (probe.error || probe.stderr || probe.status === null) writer = "não verificado";
+    else writer = /^a[wu]$/m.test(probe.stdout) ? "ativo" : "ausente";
+  }
+  try {
+    const stats = readMetrics(now);
+    const seconds = Math.max(0, Math.floor((now - stats.connectedAt) / 1000));
+    const uptime = stats.connectedAt && writer === "ativo"
+      ? [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(part => String(part).padStart(2, "0")).join(":") : "—";
+    return [
+      `Gravador: ${writer}  ·  Último estado WA: ${stats.status}  ·  Uptime: ${uptime}`,
+      `Novas (60s): ${stats.lastMinute}  ·  Sessão: novas ${stats.inserted} / duplicadas ${stats.duplicates} / lotes ${stats.batches}`,
+    ].join("\n");
+  } catch {
+    return "Métricas indisponíveis: verifique data/bot.log";
+  }
+}
 
 let previousVersion: unknown;
 let snapshot = "";
@@ -30,6 +59,7 @@ function renderInbox() {
   }
   if (process.stdout.isTTY) process.stdout.write("\x1b[2J\x1b[H");
   console.log("ÁGUA AWARDS  ·  SQLite  · ", new Date().toLocaleTimeString("pt-BR"));
+  console.log(renderMetrics(Date.now()));
   console.log(snapshot);
 }
 

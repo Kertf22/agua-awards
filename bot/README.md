@@ -52,7 +52,7 @@ Em outro terminal, na pasta `bot/`, rode `npm run messages` após iniciar a capt
 Execute em painéis separados, a partir de `bot/`:
 
 - **Captura:** uma única instância de `npm start`, sem reinício automático ao editar arquivos. Nunca execute `groups` ou outro listener com a mesma sessão enquanto ela estiver ativa.
-- **Monitor:** `caffeinate -i npm run monitor:dev` no Mac. Lê o SQLite a cada 2 s, sem mostrar textos ou autores. O relógio é do monitor, não um indicador de conexão. Confira a conexão nos logs do listener. Enquanto o monitor rodar, o Mac não dorme por inatividade; fechar a tampa ainda pode suspendê-lo.
+- **Monitor:** `caffeinate -i npm run monitor:dev` no Mac. Atualiza a cada 2 s sem mostrar textos ou autores. O total salvo vem do SQLite do grupo. A janela de 60 s usa o horário de gravação dos lotes, não o envio. Os contadores da sessão e o uptime começam no último evento de conexão em `data/bot.log`. O estado do WhatsApp é o último registrado, não um teste de rede. A cada 10 s, `lsof` verifica se há um gravador com o log aberto; sem essa confirmação o uptime fica oculto. Enquanto o monitor rodar, o Mac não dorme por inatividade; fechar a tampa ainda pode suspendê-lo.
 - **Desenvolvimento:** `npm run test:watch` reexecuta os testes ao editar testes e dependências importadas. Use bancos temporários ou em memória, nunca a sessão real.
 
 Antes de aplicar mudanças ao listener, rode `npm run verify` (requer dependências da raiz e do bot). Pare a instância antiga com Ctrl+C, rode `npm start` e confirme a reconexão e um novo registro no monitor. Reinicie também o monitor se trocar o grupo no arquivo .env.
