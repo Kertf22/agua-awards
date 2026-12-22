@@ -2,9 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { enter } from "@/app/user-actions";
+import { DEFAULT_PHONE_PREFIX, editParticipantPhone, maskParticipantPhone } from "@/lib/phone-mask";
 
 export function ParticipantForm({ name, phoneOnly }: { name?: string; phoneOnly: boolean }) {
-  const [phone, setPhone] = useState("+55 79 ");
+  const [phone, setPhone] = useState(DEFAULT_PHONE_PREFIX);
   const [error, action, pending] = useActionState(enter, "");
   const input = "mt-2 w-full rounded-xl border border-ink/20 bg-white px-4 py-3 font-normal focus:outline-water";
   return (
@@ -20,9 +21,24 @@ export function ParticipantForm({ name, phoneOnly }: { name?: string; phoneOnly:
           </label>
         )}
         <label className="font-semibold">WhatsApp com DDD
-          <input type="tel" name="phone" required maxLength={25} autoComplete="tel"
-            value={phone} onChange={event => setPhone(event.target.value)}
-            placeholder="+55 79 91234-5678" className={input} />
+          <input type="tel" inputMode="tel" name="phone" required autoComplete="tel"
+            value={phone} placeholder="+55 (79) 91234-5678" className={`${input} tabular-nums`}
+            onChange={({ currentTarget: field, nativeEvent }) => {
+              const type = nativeEvent instanceof InputEvent ? nativeEvent.inputType : "";
+              const next = editParticipantPhone(phone, field.value, field.selectionStart ?? field.value.length, type);
+              field.value = next.value;
+              field.setSelectionRange(next.caret, next.caret);
+              setPhone(next.value);
+            }}
+            onPaste={event => {
+              const pasted = event.clipboardData.getData("text").trim();
+              const digits = pasted.replace(/\D/g, "");
+              if (digits.length < 8) return;
+              event.preventDefault();
+              const local = !pasted.startsWith("+") && digits.length <= 9;
+              const prefix = phone.match(/^\+55 \(\d{2}\) /)?.[0] ?? DEFAULT_PHONE_PREFIX;
+              setPhone(maskParticipantPhone(local ? prefix + digits : pasted));
+            }} />
         </label>
         {error && <p role="alert" className="text-sm text-coral-ink">{error}</p>}
         <button disabled={pending} className="rounded-xl bg-water-dark px-4 py-3 font-semibold text-foam disabled:opacity-60">
