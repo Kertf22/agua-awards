@@ -58,7 +58,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </Link>
         ))}
       </nav>
-      <AdminWorkspace>
+      <AdminWorkspace key={active.id}>
         {active.id === "participantes" ? <ParticipantSection /> : active.id === "temporadas" ? <Seasons /> : <ActiveCategories />}
       </AdminWorkspace>
     </div>

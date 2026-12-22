@@ -43,7 +43,7 @@ export async function Seasons() {
           <li key={season.id} className={styles.season}>
             <div className={styles.grow}>
               <strong>{season.name}</strong> <span className={styles.badge} data-active={season.active}>{season.active ? "Ativa" : "Arquivada"}</span>
-              <small>{season.categories} cat. · {season.nominees} indic.{season.votes !== null && ` · ${season.votes} pontos`}</small>
+              <small>{season.categories} {season.categories === 1 ? "categoria" : "categorias"} · {season.nominees} {season.nominees === 1 ? "indicação" : "indicações"}{season.votes !== null && ` · ${season.votes} pontos`}</small>
             </div>
             <div className={styles.date}><small>{season.votes === null ? "Divulgação" : "Divulgado"}</small>{displayDate(season.results_at_local)}</div>
             <AdminDialog variant="calendar" title="Horário de divulgação" label={`Alterar horário de ${season.name}`}

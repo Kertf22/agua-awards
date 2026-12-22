@@ -63,8 +63,6 @@ async function SessionLayout({ children }: { children: ReactNode }) {
         <footer className="flex items-center justify-center gap-2 px-4 pb-6 pt-3 text-xs text-faded">
           <Droplet className="size-4 text-coral" />
           <span className="font-semibold text-ink">Água Awards</span>
-          <span aria-hidden>·</span>
-          <span>Temporada 01</span>
         </footer>
     </>
   );

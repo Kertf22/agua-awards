@@ -65,7 +65,7 @@
 .category:nth-child(3n+3) .emoji { background: #fbe8df; }
 .avatar { border-radius: 50%; background: var(--leaf); color: var(--color-water-dark); font-size: 16px; font-weight: 750; }
 .entries { margin: 0 0 12px 26px; padding: 0 10px 0 16px; background: #f4f5ed; border-left: 2px solid #9db49d; border-radius: 0 8px 8px 0; }
-.entries p:not(.dialog p), .empty, .hint { color: var(--muted); font-size: 14px; }
+.entries > p, .empty, .hint { color: var(--muted); font-size: 14px; }
 .entries > p { padding: 12px 0; }
 .entries .row { padding: 9px 0; font-size: 14px; }
 .thumb { width: 46px; height: 46px; border-radius: 5px; object-fit: contain; }
@@ -113,7 +113,7 @@
   .admin h2 { font-size: 18px; }
   .list { padding: 0 10px; }
   .primary, .secondary, .quiet { font-size: 13px; padding: 7px 10px; }
-  .iconButton { min-width: 36px; }
+  .iconButton { min-width: 40px; }
   .primary, .secondary, .quiet, .iconButton { min-height: 44px; }
   .expand, .row, .person { gap: 7px; }
   .emoji, .avatar { width: 30px; height: 30px; font-size: 17px; }
@@ -128,4 +128,7 @@
   .event strong { text-align: right; }
   .dialog { padding: 18px; }
   .person > small { max-width: 78px; }
+  .season .grow small { font-size: 12px; }
+  .hint code { white-space: nowrap; }
+  .heading h1 { font-size: 25px; }
 }
