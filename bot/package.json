@@ -10,14 +10,17 @@
     "test": "node --test test/*.test.ts",
     "monitor": "node --env-file-if-exists=.env src/inbox-monitor.ts",
     "monitor:dev": "node --watch --env-file-if-exists=.env src/inbox-monitor.ts",
+    "test:mcp": "node --env-file=.env --test test/awards-mcp.integration.ts",
     "test:watch": "node --test --watch test/*.test.ts",
     "check": "tsc --noEmit",
     "verify": "npm run check && npm test && cd .. && eslint bot/src bot/test"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "baileys": "7.3.0",
     "pino": "^10.4.0",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "24",

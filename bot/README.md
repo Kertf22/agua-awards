@@ -31,6 +31,12 @@ Com o listener parado, defina `WHATSAPP_TEST_GROUP_JID` em `bot/.env.test` com o
 
 Aguarde “Sandbox ativa” e digite `teste` + Enter no terminal do listener (não no WhatsApp). Isso aciona um único teste real: texto, resposta citada e reação 👍. A cada execução o nome e o ID são validados novamente. O teste exige ACK do servidor para cada envio e verifica a citação no banco. ACK não comprova leitura por outro aparelho. Se faltar confirmação, confira o grupo antes de repetir. A reconexão não dispara testes. Ctrl+C e `npm start` voltam ao modo apenas principal.
 
+## Consultas MCP locais
+
+Com o Next.js rodando e o esquema do PostgreSQL já inicializado, configure o mesmo segredo aleatório em `MCP_ACCESS_TOKEN` no `.env.local` da raiz e no `bot/.env`. Adicione `MCP_URL=http://127.0.0.1:3000/api/mcp` em `bot/.env`. Não versione esses arquivos. Se mudar a porta, atualize a URL.
+
+Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e expõe apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
+
 ## Comando `!agua ping` (somente sandbox)
 
 Depois de “Sandbox ativa”, envie `!agua ping` no **Meu only** ou digite `ping` no terminal do listener para enviar uma vez. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
