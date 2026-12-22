@@ -1,3 +1,4 @@
+import { createActorCapture } from "./sandbox-access.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { jidDecode, type Contact, type WAMessage } from "baileys";
 
@@ -29,7 +30,8 @@ export function createParticipantRegistration(db: DatabaseSync, group: string) {
     group_id TEXT NOT NULL, message_id TEXT NOT NULL, registered INTEGER NOT NULL,
     PRIMARY KEY (group_id, message_id)
   ) STRICT`);
-  const register = db.prepare(`INSERT INTO sandbox_participants(group_id,phone,name) VALUES (?,?,?)
+  const captureActor = createActorCapture(db, group);
+  const register = db.prepare(`INSERT INTO sandbox_participants(group_id,phone,name,actor_id) VALUES (?,?,?,lower(hex(randomblob(16))))
     ON CONFLICT(group_id,phone) DO UPDATE SET name=excluded.name WHERE name<>excluded.name`);
   const record = db.prepare("INSERT INTO registration_results VALUES (?,?,?)");
   const known = db.prepare("SELECT name FROM sandbox_participants WHERE group_id=? AND phone=?");
@@ -64,6 +66,7 @@ export function createParticipantRegistration(db: DatabaseSync, group: string) {
       const phone = fromMe ? whatsappPhone(me?.id) ?? whatsappPhone(me?.phoneNumber)
         : whatsappPhone(participant) ?? whatsappPhone(participantAlt) ?? whatsappPhone(message.participant);
       const saved = sync(phone, name);
+      if (phone && saved) captureActor(id, phone);
       if (isParticipantRegistration(text)) record.run(group, id, Number(Boolean(phone && saved)));
       return saved;
     },

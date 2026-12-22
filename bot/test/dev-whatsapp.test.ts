@@ -17,7 +17,9 @@ test("DEV escreve uma vez por comando próprio e não promove mensagens antigas 
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   const capture = createGroupInbox(db, group, message => saveContext(message));
-  const saveContext = createPreviewContext(db, createParticipantRegistration(db, group));
+  const participants = createParticipantRegistration(db, group);
+  participants.connect(() => ({ id: "551181111111@s.whatsapp.net", name: profile.name }));
+  const saveContext = createPreviewContext(db, participants);
   const media = createNominationMedia(db, group);
   const submissions: DevSubmission[] = [];
   const writer = createDevWriter(db, group, () => profile, media.stage, async submission => {

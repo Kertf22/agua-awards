@@ -1,3 +1,4 @@
+import { isAccessRequest } from "./sandbox-access.ts";
 import { isCategoryRequest, type createDevWriter } from "./dev-whatsapp.ts";
 import { isParticipantRegistration } from "./participant-registration.ts";
 import { isNominationRequest, previewNomination } from "./nomination-preview.ts";
@@ -15,10 +16,12 @@ type CommandTransport = {
 function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean, devWrite: boolean) {
   const activatedAt = Math.floor(Date.now() / 1000);
   db.function("sandbox_group", () => group);
-  db.function("award_command", (text, own, sent) => {
+  db.function("award_command", (text, _own, sent) => {
+    const live = devWrite && typeof sent === "number" && sent >= activatedAt;
+    if (isAccessRequest(text)) return live ? "dev_access" : "access_help";
     // Pin the mode on insertion. Restarting in DEV must not publish queued previews.
     if (isCategoryRequest(text) || isNominationRequest(text)) {
-      if (devWrite && own === 1 && typeof sent === "number" && sent >= activatedAt) return "dev_write";
+      if (live) return "dev_write";
       return isCategoryRequest(text) ? "category_help" : "preview";
     }
     if (isParticipantRegistration(text)) return "register";
@@ -135,24 +138,31 @@ export function createCommandQueue(
           stage = "reaction";
           await channel.react(key, "🤖");
           stage = "classification";
-          const command = job.command === "dev_write" || job.command === "category_help"
+          const command = job.command === "dev_write" || job.command === "dev_access" ||
+            job.command === "access_help" || job.command === "category_help"
             ? job.command : await resolveIntent(Number(job.id), String(job.content));
           stage = "reaction";
           if (command !== "ping") {
             stage = "query";
             let response: string;
-            if (command === "dev_write" && devWriter && key.fromMe) {
-              stage = "dev_write";
+            const previewReply = async () => {
+              const preview = await previewNomination(db, group, key.id, undefined, stageMedia);
+              if (!preview.valid) failure = "incomplete_preview";
+              return preview.text;
+            };
+            if ((command === "dev_write" || command === "dev_access") && devWriter) {
+              stage = command;
               try {
                 const result = await devWriter(key.id);
-                response = `🧪 DEV · ${result.message}`;
+                response = result.status === "preview" ? await previewReply() : `🧪 DEV · ${result.message}`;
                 if (result.status === "rejected") failure = "dev_rejected";
               } catch {
                 failure = "dev_uncertain";
-                response = "🧪 DEV · Não consegui confirmar o cadastro. Confira a lista antes de tentar de novo.";
+                response = command === "dev_access" ? "🧪 DEV · Não consegui confirmar a permissão. Consulte !agua acesso."
+                  : "🧪 DEV · Não consegui confirmar o cadastro. Confira a lista antes de tentar de novo.";
               }
-            } else if (command === "category_help" || command === "dev_write") {
-              response = "Cadastro indisponível. Só a conta conectada pode cadastrar no modo DEV.";
+            } else if (command === "category_help" || command === "dev_write" || command === "dev_access" || command === "access_help") {
+              response = "Cadastros e permissões exigem uma nova mensagem com o modo DEV ativo.";
               failure = "dev_disabled";
             } else if (command === "register") {
               const result = db.prepare("SELECT registered FROM registration_results WHERE group_id=? AND message_id=?").get(group, key.id);
@@ -160,9 +170,7 @@ export function createCommandQueue(
                 : "O WhatsApp ainda não forneceu todos os dados do seu perfil. Não envie seu número no grupo.";
               if (!result?.registered) failure = "incomplete_registration";
             } else if (command === "preview") {
-              const preview = await previewNomination(db, group, key.id, undefined, stageMedia);
-              response = preview.text;
-              if (!preview.valid) failure = "incomplete_preview";
+              response = await previewReply();
             } else if (command === "desconhecido") {
               failure = "unknown_intent";
               response = "Ainda não entendi esse pedido. Posso consultar categorias, indicações ou ranking.";

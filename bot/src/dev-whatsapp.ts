@@ -1,3 +1,4 @@
+import { createSandboxAccess } from "./sandbox-access.ts";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { devCategoryInput, devNomineeInput, type DevSubmission, type DevSubmissionResult } from "../../src/lib/dev-submission.ts";
@@ -24,15 +25,11 @@ export function createDevWriter(
   stage: (id: string) => Promise<boolean>, submit = submitDev,
   categories?: Parameters<typeof previewNomination>[3],
 ) {
-  return async (id: string): Promise<DevSubmissionResult> => {
-    const owner = ownerProfile();
-    const row = db.prepare(`SELECT m.content FROM messages m JOIN commands c
-      ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
-      WHERE m.group_id=? AND m.whatsapp_message_id=? AND m.from_me=1 AND c.command='dev_write'`).get(group, id);
-    if (!owner || typeof row?.content !== "string") return reject("Não consegui confirmar o perfil da conta conectada.");
-    const identity = { ...owner, requestId: createHash("sha256").update(JSON.stringify([group, id])).digest("hex") };
-    if (isCategoryRequest(row.content)) {
-      const match = /\bcategoria\s+(texto|imagem)\s+(.+)$/iu.exec(row.content.trim());
+  const authorize = createSandboxAccess(db, group, ownerProfile);
+  return (id: string) => authorize(id, async (profile, text) => {
+    const identity = { ...profile, requestId: createHash("sha256").update(JSON.stringify([group, id])).digest("hex") };
+    if (isCategoryRequest(text)) {
+      const match = /\bcategoria\s+(texto|imagem)\s+(.+)$/iu.exec(text);
       const input = devCategoryInput.safeParse({ ...identity, categoryName: match?.[2],
         nomineeType: match?.[1].toLowerCase() === "imagem" ? "image" : "text" });
       if (!input.success) return reject("Use !agua criar categoria texto Frase do ano ou !agua criar categoria imagem Melhores fotos (3 a 60 caracteres).");
@@ -48,5 +45,5 @@ export function createDevWriter(
     });
     if (!input.success) return reject("Confira os dados. A indicação deve ter entre 2 e 280 caracteres e a imagem até 4 MB.");
     return submit({ operation: "create_nominee", input: input.data });
-  };
+  });
 }

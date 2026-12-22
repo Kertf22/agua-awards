@@ -144,7 +144,7 @@ function connectWhatsApp() {
             currentSocket = socket;
             void sandbox.startWorker(socket).catch(reportQueueFailure);
             sync?.activate();
-            if (devWrite) console.log("Escrita DEV · testing · apenas a conta conectada");
+            if (devWrite) console.log("Escrita DEV · testing · conta conectada e participantes autorizados");
             console.log("Sandbox ativa · Meu only ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
           } catch {
             sync?.close();
