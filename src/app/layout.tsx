@@ -5,8 +5,9 @@ import { Suspense, type ReactNode } from "react";
 import { Droplet } from "@/components/Droplet";
 import { RealtimeUpdates } from "@/components/RealtimeUpdates";
 import "./globals.css";
-import { currentUser } from "@/lib/user";
-import { enter } from "./user-actions";
+import { currentProfile } from "@/lib/user";
+import { isDevDatabase } from "@/lib/dev-database";
+import { ParticipantForm } from "@/components/ParticipantForm";
 
 const body = Instrument_Sans({
   variable: "--font-instrument",
@@ -37,10 +38,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 }
 
 async function SessionLayout({ children }: { children: ReactNode }) {
-  const user = await currentUser();
+  const user = await currentProfile();
+  if (!user?.registered) return <ParticipantForm name={user?.name} phoneOnly={isDevDatabase()} />;
   return (
     <>
-      {!user ? <main className="m-auto w-full max-w-md px-6 py-16"><h1 className="page-title">Bem-vindo ao Água Awards</h1><p className="mt-3 text-faded">Digite seu nome para entrar e participar.</p><form action={enter} className="mt-8 flex flex-col gap-4"><label htmlFor="name" className="font-semibold">Seu nome</label><input id="name" name="name" required maxLength={60} autoComplete="name" className="rounded-xl border border-ink/20 bg-white px-4 py-3" /><button className="rounded-xl bg-water-dark px-4 py-3 font-semibold text-foam">Entrar</button></form></main> : <><header className="sticky top-0 z-40 bg-foam">
+      <header className="sticky top-0 z-40 bg-foam">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-x-6 sm:px-6 sm:py-3">
             <Link href="/" className="flex items-center gap-2.5">
               <span className="grid size-9 place-items-center rounded-full bg-abyss">
@@ -79,7 +81,7 @@ async function SessionLayout({ children }: { children: ReactNode }) {
               Temporada 01
             </p>
           </div>
-        </footer></>}
+        </footer>
     </>
   );
 }
