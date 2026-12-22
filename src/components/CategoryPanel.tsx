@@ -9,9 +9,9 @@ export function CategoryPanel({ category, children }: { category: Category; chil
   const [saved, setSaved] = useState(false);
 
   return (
-    <div className="px-3 pb-5 pt-3 sm:px-5">
+    <div className="pt-2 sm:px-5 sm:pb-5 sm:pt-3">
       {editing ? (
-        <section className="panel-enter mx-auto max-w-xl space-y-4">
+        <section className="panel-enter mx-auto max-w-xl space-y-4 px-3 pb-3 sm:px-0 sm:pb-0">
           <button type="button" onClick={() => setEditing(false)} className="py-2 text-sm font-semibold text-water-dark">
             ← Voltar às indicações
           </button>
@@ -26,12 +26,12 @@ export function CategoryPanel({ category, children }: { category: Category; chil
           />
         </section>
       ) : (
-        <div className="panel-enter space-y-4">
+        <div className="panel-enter space-y-2 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold">Indicações</h3>
             <button
               type="button"
-              className="bg-water-dark px-3 py-2 text-sm font-semibold text-foam"
+              className="py-2 text-sm font-semibold text-water-dark sm:bg-water-dark sm:px-3 sm:text-foam"
               onClick={() => {
                 setSaved(false);
                 setEditing(true);
@@ -40,7 +40,7 @@ export function CategoryPanel({ category, children }: { category: Category; chil
               + Adicionar indicação
             </button>
           </div>
-          {saved && <p role="status" className="text-sm text-water-dark">Indicação adicionada.</p>}
+          {saved && <p role="status" className="px-3 text-sm text-water-dark sm:px-0">Indicação adicionada.</p>}
           {children}
         </div>
       )}

@@ -32,16 +32,16 @@ export function VoteButton({ nomineeId, score }: { nomineeId: string; score: num
   return (
     <div className="space-y-2" aria-busy={pending}>
       <p className="text-sm font-semibold">{score ? `Sua nota: ${score} de 5 estrelas` : "Avalie com até 5 estrelas"}</p>
-      <div className="flex gap-2" role="group" aria-label="Nota para esta indicação">
+      <div className="flex justify-between gap-2 sm:justify-start" role="group" aria-label="Nota para esta indicação">
         {[1, 2, 3, 4, 5].map(value => (
           <button key={value} type="button" disabled={pending} aria-pressed={displayedScore === value} aria-label={`${value} ${value === 1 ? "estrela" : "estrelas"}`}
             onClick={() => handleVote(value)}
-            className={`size-10 text-3xl leading-none transition disabled:opacity-50 ${value <= displayedScore ? "text-coral" : "text-ink/30 hover:text-coral"}`}>
+            className={`size-11 text-3xl sm:size-10 leading-none transition disabled:opacity-50 ${value <= displayedScore ? "text-coral" : "text-ink/30 hover:text-coral"}`}>
             <span aria-hidden="true">{value <= displayedScore ? "★" : "☆"}</span>
           </button>
         ))}
       </div>
-      <p role="status" className="min-h-4 text-xs text-faded">
+      <p role="status" className="text-xs text-faded empty:hidden sm:min-h-4 sm:empty:block">
         {pending ? <span className="inline-flex items-center gap-2"><span aria-hidden="true" className="size-3 animate-spin rounded-full border-2 border-water/30 border-t-water-dark" />Registrando sua nota…</span> : notice?.message}
       </p>
     </div>

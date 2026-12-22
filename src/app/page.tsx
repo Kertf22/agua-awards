@@ -25,8 +25,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-5 sm:px-6">
-      <section className="grid grid-cols-[minmax(0,1fr)_minmax(80px,33%)] items-center gap-3 bg-[#f3ecd7] px-4 py-7 sm:gap-8 sm:px-10">
+    <div className="mx-auto w-full max-w-6xl px-3 pt-2 pb-4 sm:px-6 sm:pb-16 sm:pt-5">
+      <section className="grid grid-cols-[minmax(0,1fr)_minmax(80px,33%)] items-center gap-3 bg-[#f3ecd7] px-4 py-5 sm:py-7 sm:gap-8 sm:px-10">
         <div>
           <h1 className="label-title">Água <span className="block text-coral-ink">Awards</span></h1>
         </div>
@@ -38,8 +38,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
         />
       </section>
 
-      <section id="categorias" className="scroll-mt-32 px-4 py-7 sm:px-10">
-        <div className="mb-3 flex items-center gap-2">
+      <section id="categorias" className="scroll-mt-16 py-4 sm:px-10 sm:py-7">
+        <div className="mb-1 flex items-center justify-between gap-2 sm:mb-3 sm:justify-start">
           <h2 className="text-lg font-bold">Categorias</h2>
           <Link
             href="/categorias/nova"
@@ -62,8 +62,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
               return (
                 <li key={category.id} id={`categoria-${category.slug}`} className="scroll-mt-24">
-                  <details open={selected?.id === category.id ? true : undefined} className="category-disclosure group/category bg-card">
-                    <summary className="grid min-h-14 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2 hover:bg-water/10 group-open/category:bg-water/10 [&::-webkit-details-marker]:hidden">
+                  <details open={selected?.id === category.id ? true : undefined} className="category-disclosure group/category bg-card max-sm:rounded-lg max-sm:open:bg-transparent">
+                    <summary className="grid max-sm:rounded-lg min-h-14 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 px-2 py-2 sm:gap-3 sm:px-3 hover:bg-water/10 group-open/category:bg-water/10 [&::-webkit-details-marker]:hidden">
                       <span aria-hidden className="w-6 text-center">{category.emoji || "✦"}</span>
                       <span className="min-w-0">
                         <span className="block break-words font-bold">{category.name}</span>
@@ -74,7 +74,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         )}
                       </span>
                       <span className="text-right text-xs text-water-dark">
-                        {hasVotes ? "✓ Avaliação registrada" : count === 0 ? "" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
+                        {hasVotes ? <span>✓<span className="max-sm:sr-only"> Avaliação registrada</span></span> : count === 0 ? "" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
                       </span>
                       <span aria-hidden className="grid size-7 place-items-center bg-water/10 text-lg leading-none text-water-dark">
                         <span className="group-open/category:hidden">+</span>
@@ -83,7 +83,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                     </summary>
                     <CategoryPanel category={category}>
                       {entries.length ? (
-                        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-4">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] sm:gap-4">
                           {entries.map((nominee, index) => (
                             <NomineeCard
                               key={nominee.id}
@@ -95,7 +95,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                           ))}
                         </div>
                       ) : (
-                        <p className="text-sm text-faded">Nenhuma indicação nesta categoria.</p>
+                        <p className="px-3 text-sm text-faded sm:px-0">Nenhuma indicação nesta categoria.</p>
                       )}
                     </CategoryPanel>
                   </details>
@@ -104,10 +104,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
             })}
           </ul>
         ) : (
-          <p className="py-4 text-faded">Nenhuma categoria cadastrada.</p>
+          <p className="px-3 py-4 text-faded sm:px-0">Nenhuma categoria cadastrada.</p>
         )}
         {db.resultsVisible && (
-          <Link href="/ranking" className="mt-4 inline-block text-sm font-semibold text-water-dark underline">
+          <Link href="/ranking" className="mx-3 mt-4 inline-block sm:mx-0 text-sm font-semibold text-water-dark underline">
             Ver resultados
           </Link>
         )}

@@ -22,13 +22,13 @@ export function NomineeCard({
 
   return (
     <article
-      className={`group w-full max-w-72 overflow-hidden rounded-lg border bg-card transition duration-300 ${
+      className={`group w-full min-w-0 overflow-hidden rounded-lg border bg-card sm:max-w-72 transition duration-300 ${
         voted
-          ? "border-coral/60"
+          ? "border-ink/15 sm:border-coral/60"
           : "border-ink/15 hover:border-ink/30"
       }`}
     >
-      <div className={`relative overflow-hidden bg-foam ${nominee.imageUrl ? "aspect-[4/3]" : "h-16"}`}>
+      <div className={`relative overflow-hidden bg-foam ${nominee.imageUrl ? "aspect-[4/3]" : rank !== undefined ? "h-12 sm:h-16" : "hidden sm:block sm:h-16"}`}>
         {nominee.imageUrl ? (
           <NomineeImage src={nominee.imageUrl} title={nominee.title} />
         ) : null}
@@ -46,7 +46,7 @@ export function NomineeCard({
         ) : null}
       </div>
 
-      <div className="space-y-3 p-4">
+      <div className="space-y-3 p-4 [overflow-wrap:anywhere]">
         <div>
           <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
             {nominee.title}
