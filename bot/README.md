@@ -65,9 +65,9 @@ Testes isolados: na raiz, `bun scripts/test-dev-whatsapp.mjs` e `node scripts/te
 
 ## Acesso e auditoria no Meu only
 
-### Painel local
+### Aba Participantes
 
-Com o listener em `sandbox:dev`, abra [Admin → WhatsApp](http://localhost:3000/admin/whatsapp) no Mac que executa o bot. Entre primeiro no site com o telefone cadastrado. O acesso administrativo exige usuário `admin`, `ADMIN_PASSWORD` definida em arquivo local ignorado e `ADMIN_SESSION_SECRET` de pelo menos 32 caracteres. Não há senha padrão. Use Node.js 22.13+ para o servidor Next.js. O painel não está disponível em produção.
+Com o listener em `sandbox:dev`, abra [Administração](http://localhost:3000/admin) e selecione **Participantes** no Mac que executa o bot. Entre primeiro no site com o telefone cadastrado. O acesso administrativo exige usuário `admin`, `ADMIN_PASSWORD` definida em arquivo local ignorado e `ADMIN_SESSION_SECRET` de pelo menos 32 caracteres. Não há senha padrão. Use Node.js 22.13+ para o servidor Next.js. A aba de participantes do WhatsApp não está disponível em produção.
 
 A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Meu only; ela não pode ser alterada pelo painel. Para outro participante, aguarde a identificação por `!agua cadastro`, clique em **Atualizar**, confira o nome e os quatro dígitos finais e confirme **Liberar envios** ou **Revogar acesso**. Uma alteração simultânea invalida o formulário antigo. As permissões são as mesmas do WhatsApp; no histórico, IDs negativos representam alterações pelo painel.
 

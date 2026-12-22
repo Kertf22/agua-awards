@@ -17,8 +17,7 @@
 ## Onde operar
 
 - [Site local](http://localhost:3000) — a raiz usa Bun e `bun.lock`. Para iniciar: `bun install --frozen-lockfile` e `bun run dev`. O login simplificado por telefone é exclusivo de DEV e **não comprova posse do número**.
-- [Administração](http://localhost:3000/admin) — temporadas, horários, categorias e indicações. Exige senha configurada, sem senha padrão.
-- [WhatsApp · Meu only](http://localhost:3000/admin/whatsapp) — participantes, busca, autorização, revogação e últimas 12 operações. Requer o site e o SQLite da sandbox na mesma máquina. Não permite editar o telefone nem transferir a titularidade.
+- [Administração](http://localhost:3000/admin) — um único painel com **Categorias** (busca, edição e indicações), **Temporadas** (divulgação e nova temporada) e, somente em DEV, **Participantes** (Meu only, permissões e últimas 12 operações). Exige senha configurada, sem senha padrão. A aba de participantes requer o site e o SQLite da sandbox na mesma máquina e não permite editar o telefone nem transferir a titularidade.
 - **Bot** — em `bot/`, `npm run sandbox:dev` habilita cadastros e `npm run sandbox:luna` mantém as prévias. **Nunca execute dois listeners simultaneamente.** Verifique o processo e a fila antes de trocar de modo. Os monitores não abrem novas sessões.
 - **Produção** — site hospedado na Vercel. Não houve publicação deste conjunto de mudanças. O painel local e a escrita MCP são restritos a DEV. Não presumir que as migrações tenham sido aplicadas em produção.
 

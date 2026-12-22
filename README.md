@@ -39,6 +39,10 @@ O bot e o servidor MCP continuam locais (`bun run dev` na raiz e
 `npm run sandbox:dev` em `bot/`). O Preview lê os cadastros e mídias pelo
 mesmo Postgres. O painel SQLite e os tokens MCP ficam na máquina do bot.
 
+## Administração
+
+Em [`/admin`](http://localhost:3000/admin), use **Categorias** para buscar, editar ou expandir uma categoria e gerenciar indicações. Em **Temporadas**, ajuste a divulgação ou inicie uma nova edição. Em DEV, **Participantes** reúne as permissões do WhatsApp e o histórico recente. Todas as abas compartilham o mesmo login administrativo.
+
 ## Banco — Neon Postgres
 
 Use uma única variável, `DATABASE_URL`. O Next.js escolhe o arquivo automaticamente:
