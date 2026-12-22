@@ -11,6 +11,13 @@ test("MCP local recusa credencial incorreta", async () => {
   assert.equal(response.status, 401);
 });
 
+test("o token de consulta não anuncia ferramentas de escrita", async t => {
+  const mcp = await connectAwardsMcp(MCP_URL, MCP_ACCESS_TOKEN);
+  t.after(() => mcp.close());
+  assert.deepEqual((await mcp.listToolNames()).sort(),
+    ["get_rankings", "list_categories", "list_nominees"]);
+});
+
 test("consulta a temporada ativa e respeita o sigilo do ranking", async t => {
   const mcp = await connectAwardsMcp(MCP_URL, MCP_ACCESS_TOKEN);
   t.after(() => mcp.close());

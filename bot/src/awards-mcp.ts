@@ -1,9 +1,10 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
+import { devSubmissionResult, type DevSubmission } from "../../src/lib/dev-submission.ts";
 
 const categories = z.object({
-  categories: z.array(z.object({ id: z.string(), slug: z.string(), name: z.string(), emoji: z.string() })),
+  categories: z.array(z.object({ id: z.string(), slug: z.string(), cleanName: z.string().optional(), name: z.string(), emoji: z.string(), nomineeType: z.enum(["text", "image"]).optional() })),
 });
 const nominees = z.object({
   nominees: z.array(z.object({
@@ -55,6 +56,15 @@ export async function connectAwardsMcp(endpoint: string | undefined, token: stri
     async listCategories() { return categories.parse(await query("list_categories")).categories; },
     async listNominees(slug?: string) { return nominees.parse(await query("list_nominees", slug)).nominees; },
     async getRankings(slug?: string) { return rankings.parse(await query("get_rankings", slug)); },
+    async listToolNames() {
+      const { tools } = await client.listTools();
+      return tools.map(tool => tool.name);
+    },
+    async submitDev(submission: DevSubmission) {
+      const result = await client.callTool({ name: submission.operation, arguments: submission.input }, undefined, { timeout: 15_000 });
+      if (result.isError) throw new Error("Gravação DEV não confirmada.");
+      return devSubmissionResult.parse(result.structuredContent);
+    },
     close: () => client.close(),
   };
 }

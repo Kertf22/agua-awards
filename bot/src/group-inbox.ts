@@ -10,7 +10,7 @@ export function parseGroupJid(value: string | undefined) {
 }
 
 /** Persist one delivery batch atomically; replaying the same IDs is safe. */
-export function createGroupInbox(db: DatabaseSync, group: ReturnType<typeof parseGroupJid>) {
+export function createGroupInbox(db: DatabaseSync, group: ReturnType<typeof parseGroupJid>, onInsert?: (message: WAMessage) => void) {
   db.exec(`
     PRAGMA busy_timeout = 5000;
     PRAGMA journal_mode = WAL;
@@ -44,8 +44,10 @@ export function createGroupInbox(db: DatabaseSync, group: ReturnType<typeof pars
         const result = insert.run(group, key.id, key.participant ?? message.participant ?? null,
           Number(Boolean(key.fromMe)), messageTimestamp == null ? null : Number(messageTimestamp),
           getContentType(body) ?? "unknown", content ?? null, details?.contextInfo?.stanzaId ?? null);
-        if (result.changes) inserted++;
-        else duplicates++;
+        if (result.changes) {
+          onInsert?.(message);
+          inserted++;
+        } else duplicates++;
       }
       db.exec("COMMIT");
       return { inserted, duplicates };

@@ -31,7 +31,7 @@ function formatList(title: string, rows: string[]) {
 }
 
 /** Format only public fields, including a non-disclosure response for a closed ranking. */
-export async function formatAwardQuery(command: AwardQuery, client: Omit<AwardsClient, "close">) {
+export async function formatAwardQuery(command: AwardQuery, client: Pick<AwardsClient, "listCategories" | "listNominees" | "getRankings">) {
   switch (command) {
     case "categorias": {
       const rows = await client.listCategories();
