@@ -22,7 +22,8 @@ export function createActorCapture(db: DatabaseSync, group: string) {
     CREATE TABLE IF NOT EXISTS sandbox_audit (
       command_id INTEGER PRIMARY KEY, actor_id TEXT, target_id TEXT, operation TEXT NOT NULL,
       outcome TEXT NOT NULL, updated_at INTEGER NOT NULL DEFAULT (unixepoch())
-    ) STRICT;`);
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS sandbox_audit_target ON sandbox_audit(target_id,outcome);`);
   const capture = db.prepare(`INSERT INTO sandbox_command_actors(group_id,message_id,actor_id,grant_id)
     SELECT p.group_id,?,p.actor_id,g.grant_id FROM sandbox_participants p
     LEFT JOIN sandbox_grants g ON g.actor_id=p.actor_id WHERE p.group_id=? AND p.phone=?`);
@@ -77,14 +78,18 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
       if (row.outcome === "granted" || row.outcome === "revoked") return { status: "replayed", message: "Permissão já processada." };
       const actor = target.get(group, row.quoted_message_id)?.actor_id;
       if (!actor || actor === ownerId) return deny("Responda diretamente ao !agua cadastro de outro participante identificado pelo WhatsApp.");
-      const latestChange = db.prepare(`SELECT max(m.sent_at_seconds) AS sent FROM sandbox_audit a
-        JOIN commands c ON c.id=a.command_id JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
-        WHERE a.actor_id=? AND a.target_id=? AND a.outcome IN ('granted','revoked')`).get(row.actor_id, actor);
-      if (Number(latestChange?.sent) > Number(row.sent_at_seconds)) {
-        return deny("Há uma alteração de acesso mais recente. Envie um novo comando.");
-      }
       db.exec("BEGIN IMMEDIATE");
       try {
+        // A panel change wins over a delayed message from the same second.
+        const latestChange = db.prepare(`SELECT max(CASE WHEN a.command_id<0 THEN a.updated_at+1 ELSE m.sent_at_seconds END) AS sent
+          FROM sandbox_audit a LEFT JOIN commands c ON c.id=a.command_id
+          LEFT JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
+          WHERE a.actor_id=? AND a.target_id=? AND a.outcome IN ('granted','revoked')`).get(row.actor_id, actor);
+        if (Number(latestChange?.sent) > Number(row.sent_at_seconds)) {
+          const result = deny("Há uma alteração de acesso mais recente. Envie um novo comando.");
+          db.exec("COMMIT");
+          return result;
+        }
         if (action === "autorizar") grant.run(actor, row.actor_id, row.id, row.sent_at_seconds);
         else revoke.run(actor, row.actor_id);
         audit.run(row.id, row.actor_id, actor, action, action === "autorizar" ? "granted" : "revoked");

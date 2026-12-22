@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import type { DevSubmission } from "../../src/lib/dev-submission.ts";
+import { changePanelAccess, readWhatsAppPanel, setPanelOwner } from "../../src/lib/whatsapp-panel.ts";
 import { createCommandQueue } from "../src/command-queue.ts";
 import { createDevWriter } from "../src/dev-whatsapp.ts";
 import { createGroupInbox } from "../src/group-inbox.ts";
@@ -85,6 +86,43 @@ test("uma autorização atrasada não desfaz a revogação e os acessos não mig
   await send(message("owner", admin, "!agua acesso"),
     { ...message("other-owner", guest, create), messageTimestamp: ts + 4 });
   assert.equal(submissions.length, 0);
+});
+
+test("painel e bot compartilham acesso sem permitir troca de titular, grupo ou reenvio de formulário antigo", async t => {
+  const dir = mkdtempSync(join(tmpdir(), "agua-panel-"));
+  const path = join(dir, "test.sqlite");
+  const { db, send, submissions, replies } = setup(path);
+  const web = new DatabaseSync(path);
+  t.after(() => { web.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
+  setPanelOwner(db, group, null);
+  assert.equal(readWhatsAppPanel(web), null);
+  setPanelOwner(db, group, "+5511911111111");
+  await send(message("reg", guest, "!agua cadastro"), message("ping", other, "!agua ping"));
+  db.prepare("INSERT INTO sandbox_participants(group_id,phone,name,actor_id) VALUES (?,?,?,?)").run("777@g.us", "+12025550199", "Fora", "foreign");
+  const view = readWhatsAppPanel(web);
+  assert.ok(view);
+  assert.equal(view.participants.length, 3);
+  assert.doesNotMatch(JSON.stringify(view), /Fora|@g.us|5579988888888|5511911111111/);
+  const person = view.participants.find(p => p.suffix === "8888");
+  const pending = view.participants.find(p => p.suffix === "7777");
+  assert.ok(person && pending);
+  const change = { owner: view.owner, actor: person.id, revision: person.revision, action: "grant" as const };
+  for (const actor of [view.owner, pending.id, "foreign"]) assert.equal(changePanelAccess(web, { ...change, actor }), "invalid");
+  assert.equal(changePanelAccess(web, { ...change, owner: "wrong" }), "invalid");
+  assert.equal(changePanelAccess(web, change), "saved");
+  assert.equal(changePanelAccess(web, change), "stale");
+  await send(message("allowed-web", guest, create));
+  assert.equal(submissions.length, 1);
+  const granted = readWhatsAppPanel(web)?.participants.find(p => p.id === person.id);
+  assert.ok(granted?.allowed);
+  const delayed = message("late-grant", admin, "!agua autorizar", "reg");
+  assert.equal(changePanelAccess(web, { ...change, action: "revoke", revision: granted.revision }), "saved");
+  assert.equal(changePanelAccess(web, change), "stale");
+  await send(delayed, message("blocked-web", guest, create));
+  assert.match(replies.get("late-grant") ?? "", /mais recente/);
+  assert.equal(submissions.length, 1);
+  const history = readWhatsAppPanel(web)?.events.filter(event => event.id < 0);
+  assert.deepEqual(history?.map(event => event.outcome).sort(), ["granted", "revoked"]);
 });
 
 test("rejeita autoautorização, LID sem telefone, citação falsa, outros grupos e comandos atrasados", async t => {

@@ -1,3 +1,4 @@
+import { setPanelOwner } from "../../src/lib/whatsapp-panel.ts";
 import { createDevWriter } from "./dev-whatsapp.ts";
 import { createParticipantRegistration } from "./participant-registration.ts";
 import { createNominationMedia } from "./nomination-media.ts";
@@ -82,6 +83,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
     },
     startWorker(socket: WASocket) {
       const registered = participants.connect(() => socket.user);
+      setPanelOwner(db, group, devWrite ? participants.ownerProfile()?.phone ?? null : null);
       console.log(registered ? "Perfil da conta sincronizado na sandbox." : "Perfil do WhatsApp incompleto. Aguardando metadados.");
       return queue.connect({
         verify: () => verifyTestGroup(socket, group),
