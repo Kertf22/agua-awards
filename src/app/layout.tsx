@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Instrument_Sans } from "next/font/google";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Droplet } from "@/components/Droplet";
@@ -39,6 +40,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 }
 
 async function SessionLayout({ children }: { children: ReactNode }) {
+  if (process.env.NODE_ENV === "development" && (await headers()).has("x-agua-wrapped-demo")) {
+    return <main className="flex-1">{children}</main>;
+  }
   const user = await currentProfile();
   if (!user?.registered) return <ParticipantForm name={user?.name} phoneOnly={isDevParticipantDatabase()} />;
   return (
