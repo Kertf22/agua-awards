@@ -28,9 +28,9 @@ Abra http://localhost:3000
   para indicações; ao criar, a categoria nova já abre com o link para enviar a
   primeira indicação com ela pré-selecionada via `/enviar?categoria=slug`).
 
-## Preview privado do Meu only
+## Preview do Grupo teste
 
-A branch `dev` usa Vercel Authentication e variáveis de Preview exclusivas da
+A branch `dev` usa variáveis de Preview exclusivas da
 branch: `DATABASE_URL` do banco `testing`, `DEV_PREVIEW_ENABLED=1`,
 `ADMIN_PASSWORD` e `ADMIN_SESSION_SECRET`. Mantenha a proteção ativa:
 o login por telefone não verifica posse. Não use um domínio público sem proteção.
@@ -38,6 +38,8 @@ o login por telefone não verifica posse. Não use um domínio público sem prot
 O bot e o servidor MCP continuam locais (`bun run dev` na raiz e
 `npm run sandbox:dev` em `bot/`). O Preview lê os cadastros e mídias pelo
 mesmo Postgres. O painel SQLite e os tokens MCP ficam na máquina do bot.
+
+Para mostrar os perfis do WhatsApp na aba **Participantes** do Preview, rode na raiz com Node 23.11+: `node --env-file=.env.development.local scripts/sync-dev-participants.mjs`. Use `--once` para uma única atualização. A sincronização verifica mudanças a cada 15 s e grava apenas nome, quatro dígitos finais e estado da permissão em `testing`. O Preview exige login administrativo e não altera permissões. A lista não representa contas do site: um perfil pode aparecer antes do primeiro envio aceito.
 
 ## Administração
 
@@ -129,7 +131,7 @@ Objetivo: atualizar categorias e indicações (`nominees` no código) em página
 
 ## WhatsApp em desenvolvimento
 
-Para habilitar `create_category` e `create_nominee` **apenas no banco testing**, siga [Gravações no DEV pelo Meu only](bot/README.md#gravações-no-dev-pelo-meu-only). O token de escrita é separado do token de consultas abaixo.
+Para habilitar `create_category` e `create_nominee` **apenas no banco testing**, siga [Gravações no DEV pelo Grupo teste](bot/README.md#gravações-no-dev-pelo-grupo-teste). O token de escrita é separado do token de consultas abaixo.
 
 ## MCP remoto
 

@@ -1,4 +1,6 @@
 import { loadWhatsAppPanel } from "@/lib/whatsapp-panel-server";
+import { isDevPreviewDatabase } from "@/lib/dev-database";
+import { PreviewParticipants } from "./PreviewParticipants";
 import { Participants } from "./Participants";
 import { AdminIcon } from "./AdminIcon";
 import styles from "./admin.module.css";
@@ -14,11 +16,12 @@ const outcome: Record<string, string> = {
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Maceio", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export async function ParticipantSection() {
+  if (isDevPreviewDatabase()) return <PreviewParticipants />;
   const panel = await loadWhatsAppPanel();
   if (!panel) return (
     <section className={styles.empty} role="status">
       <h2>WhatsApp indisponível</h2>
-      <p>Confira se o bot validou o Meu only no modo DEV neste Mac. Atualize depois de iniciar o listener.</p>
+      <p>Confira se o bot validou o Grupo teste no modo DEV neste Mac. Atualize depois de iniciar o listener.</p>
     </section>
   );
   return (

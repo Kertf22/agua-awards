@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { isAdmin } from "@/lib/admin";
-import { isDevDatabase } from "@/lib/dev-database";
+import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { getPool, readDatabase } from "@/lib/db";
 import { login, logout } from "./actions";
 import { AdminWorkspace } from "./AdminDialog";
@@ -26,7 +26,7 @@ async function ActiveCategories() {
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const params = await searchParams;
-  const dev = isDevDatabase();
+  const dev = isDevParticipantDatabase();
   const tabs = sections.filter(tab => dev || tab.id !== "participantes");
   const active = tabs.find(tab => tab.id === params.secao) ?? sections[0];
   if (!(await isAdmin())) {

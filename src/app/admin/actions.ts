@@ -1,7 +1,7 @@
 "use server";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { currentUser } from "@/lib/user";
-import { isDevDatabase } from "@/lib/dev-database";
+import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { cleanCategoryName, participationError } from "@/lib/participation";
 import { redirect } from "next/navigation";
 import { notifyChange } from "@/lib/notify-change";
@@ -14,7 +14,7 @@ export async function login(data: FormData) {
   const supplied = Buffer.from(field(data, "password"));
   const expected = Buffer.from(process.env.ADMIN_PASSWORD?.trim() ?? "");
   const section = field(data, "secao");
-  const tab = section === "temporadas" || (section === "participantes" && isDevDatabase()) ? section : null;
+  const tab = section === "temporadas" || (section === "participantes" && isDevParticipantDatabase()) ? section : null;
   if (!expected.length || user !== "admin" || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
     redirect(tab ? `/admin?erro=login&secao=${tab}` : "/admin?erro=login");
   }
