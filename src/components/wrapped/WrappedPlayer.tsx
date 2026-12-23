@@ -43,7 +43,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [captions, setCaptions] = useState(true);
+  const [captions, setCaptions] = useState(false);
   const [audioMs, setAudioMs] = useState<number>();
   const [revealAudioMs, setRevealAudioMs] = useState<number>();
   const [revealed, setRevealed] = useState(false);
