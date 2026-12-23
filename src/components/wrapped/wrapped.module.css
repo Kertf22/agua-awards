@@ -1,0 +1,292 @@
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: var(--fg);
+  background: var(--bg);
+  transition: background 600ms ease, color 600ms ease;
+  font-family: var(--font-instrument), system-ui, sans-serif;
+}
+
+.themeMelon { --bg: radial-gradient(circle at 30% 20%, #e0473e, #8f1f1a 70%); --fg: #fff6e6; --accent: #fff3d6; }
+.themeRind { --bg: radial-gradient(circle at 70% 30%, #4d9a74, #1d4a35 75%); --fg: #fff6e6; --accent: #ffcfc9; }
+.themeCream { --bg: #f3ecd7; --fg: #242820; --accent: #b92d26; }
+.themeGold { --bg: radial-gradient(circle at 50% 40%, #2e3a2c, #0e130e 75%); --fg: #fff6e6; --accent: #ffd36b; }
+
+/* Watermelon seeds drifting in the background. */
+.stage::before {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background-image:
+    radial-gradient(ellipse 5px 9px at 20% 30%, color-mix(in srgb, var(--fg) 14%, transparent) 98%, transparent),
+    radial-gradient(ellipse 5px 9px at 70% 60%, color-mix(in srgb, var(--fg) 10%, transparent) 98%, transparent),
+    radial-gradient(ellipse 4px 8px at 45% 85%, color-mix(in srgb, var(--fg) 12%, transparent) 98%, transparent);
+  background-size: 180px 180px, 240px 240px, 150px 150px;
+  animation: drift 40s linear infinite;
+  pointer-events: none;
+}
+
+.slide, .center, .column {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 60rem);
+  padding: 4.5rem 1.5rem 7rem;
+}
+.center { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 1.25rem; }
+.column { display: flex; flex-direction: column; gap: 0.75rem; }
+.slide { padding: 0; display: grid; place-items: center; width: 100%; height: 100dvh; overflow: hidden; }
+
+.kicker {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.mega {
+  font-family: Impact, "Arial Black", var(--font-instrument), sans-serif;
+  font-size: clamp(2.75rem, 11vw, 7.5rem);
+  line-height: 0.88;
+  letter-spacing: -0.04em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.title {
+  font-size: clamp(1.75rem, 5.5vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.lead { font-size: clamp(1rem, 2.5vw, 1.35rem); opacity: 0.85; max-width: 38rem; }
+.emoji { font-size: clamp(4rem, 14vw, 8rem); line-height: 1; animation: pop 700ms cubic-bezier(.2, 1.6, .4, 1) both; }
+
+
+.nominees {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  background: #fffdf8;
+  border-left: 4px solid var(--accent);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.08);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.tile img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #f7f4ed; }
+
+/* Winner: suspense line first, then the reveal. */
+.suspense { font-size: clamp(1.1rem, 3.5vw, 1.75rem); animation: suspense var(--reveal, 1.8s) ease both; position: absolute; top: 45%; left: 1.5rem; right: 1.5rem; }
+.reveal { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; animation: reveal 900ms cubic-bezier(.2, 1.4, .4, 1) var(--reveal, 1.8s) both; }
+.winners { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
+.winner { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; max-width: 34rem; }
+.winner .title { color: var(--accent); font-size: clamp(2rem, 7vw, 4.25rem); }
+.winnerImage { max-height: 38dvh; max-width: min(80vw, 26rem); object-fit: contain; box-shadow: 0 0 0 6px var(--accent), 0 20px 60px rgb(0 0 0 / 0.5); }
+.points { font-family: Impact, "Arial Black", sans-serif; font-size: clamp(1.5rem, 4vw, 2.25rem); letter-spacing: 0.02em; }
+.runners { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.25rem; font-size: 0.9rem; opacity: 0.7; }
+.rays {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 160vmax;
+  height: 160vmax;
+  translate: -50% -50%;
+  z-index: -1;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--accent) 16%, transparent) 0 8deg, transparent 8deg 22deg);
+  mask: radial-gradient(circle, #000 0, transparent 45%);
+  animation: spin 30s linear infinite;
+}
+
+.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.confetti span { position: absolute; top: -5%; width: 10px; height: 16px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; animation: fall 3.6s cubic-bezier(.3, .1, .6, 1) both; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.play, .ghost {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3.25rem;
+  padding: 0 1.75rem;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.play { background: var(--fg); color: #8f1f1a; }
+.ghost { color: var(--fg); text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* Story controls */
+.progress { position: absolute; top: 0.75rem; left: 0.75rem; right: 0.75rem; z-index: 4; display: flex; gap: 4px; }
+.track { flex: 1; height: 3px; background: color-mix(in srgb, var(--fg) 25%, transparent); overflow: hidden; }
+.track > span { display: block; height: 100%; width: 0; background: var(--fg); }
+.track > .done { width: 100%; }
+.track > .running { animation: progress linear forwards; }
+.timer { position: absolute; width: 0; height: 0; animation: timer linear forwards; }
+@keyframes timer { from { opacity: 0; } to { opacity: 0; } }
+.stage[data-paused] .timer,
+.stage[data-paused] .running,
+.stage[data-paused] .slide *,
+.stage[data-paused] .caption { animation-play-state: paused; }
+
+.toolbar { position: absolute; top: 1.5rem; right: 0.75rem; z-index: 4; display: flex; gap: 0.25rem; }
+.toolbar > * { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; font-weight: 800; color: var(--fg); font-size: 0.9rem; }
+.toolbar [aria-pressed="false"] { opacity: 0.45; }
+
+.prev, .next { position: absolute; top: 4.5rem; bottom: 0; z-index: 2; }
+.prev { left: 0; width: 30%; }
+.next { right: 0; width: 70%; }
+.prev:hover, .next:hover { outline: none !important; }
+
+.caption {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 3;
+  width: min(92vw, 44rem);
+  padding: 0.6rem 1rem;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  text-align: center;
+  font-size: clamp(0.9rem, 2.2vw, 1.05rem);
+  pointer-events: none;
+  animation: fade 500ms ease 300ms both;
+}
+
+/* Start screen lockup: the Safadão bottle beside the wordmark. */
+.logo { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: clamp(0.5rem, 3vw, 2.5rem); }
+.bottleWrap { position: relative; display: grid; place-items: center; animation: bottle-in 1100ms cubic-bezier(.2, 1.3, .4, 1) both; }
+.halo {
+  position: absolute;
+  width: 190%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 236 190 / 0.55), rgb(255 211 107 / 0.18) 40%, transparent 68%);
+  animation: halo 3.2s ease-in-out infinite alternate;
+}
+.bottle {
+  position: relative;
+  height: clamp(15rem, 52dvh, 30rem);
+  width: auto;
+  rotate: -10deg;
+  filter: drop-shadow(0 26px 30px rgb(40 0 0 / 0.55)) drop-shadow(0 0 1px rgb(255 255 255 / 0.6));
+  animation: float 4s ease-in-out 1100ms infinite;
+}
+.wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  font-family: Impact, "Arial Black", var(--font-instrument), sans-serif;
+  text-transform: uppercase;
+  line-height: 0.82;
+}
+.wordTop, .wordBottom { display: block; letter-spacing: -0.03em; }
+.wordTop {
+  font-size: clamp(3.5rem, 15vw, 10rem);
+  color: var(--fg);
+  text-shadow: 0 6px 0 #6d1511, 0 18px 40px rgb(0 0 0 / 0.35);
+  animation: slam 700ms cubic-bezier(.2, 1.5, .4, 1) 350ms both;
+}
+.wordBottom {
+  font-size: clamp(2.4rem, 10.2vw, 6.8rem);
+  background: linear-gradient(180deg, #fff4c8 0%, #ffd36b 45%, #e0952c 100%);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 5px 0 #6d1511);
+  animation: slam 700ms cubic-bezier(.2, 1.5, .4, 1) 600ms both;
+}
+.wordTag {
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 2px solid color-mix(in srgb, var(--fg) 45%, transparent);
+  font-family: var(--font-instrument), system-ui, sans-serif;
+  font-size: clamp(0.65rem, 1.6vw, 0.85rem);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--accent);
+  animation: rise 700ms cubic-bezier(.2, .9, .3, 1) 900ms both;
+}
+@keyframes bottle-in { from { opacity: 0; transform: translateY(40px) scale(0.7) rotate(-18deg); } }
+@keyframes float { 50% { translate: 0 -12px; rotate: -7deg; } }
+@keyframes halo { from { opacity: 0.7; scale: 0.92; } to { opacity: 1; scale: 1.06; } }
+@media (max-width: 560px) {
+  .logo { flex-direction: column; gap: 0.25rem; }
+  .bottle { height: 34dvh; }
+  .wordmark { align-items: center; text-align: center; }
+}
+
+.rise { animation: rise 700ms cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+/* Photo/video nominee on its own, from its name until the next one is called. */
+.spotlight {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 5rem 1.5rem 7rem;
+  text-align: center;
+  animation: spotlight linear both;
+}
+.spotImage {
+  max-height: 52dvh;
+  max-width: min(86vw, 36rem);
+  object-fit: contain;
+  background: #fffdf8;
+  box-shadow: 0 0 0 6px #fffdf8, 0 24px 60px rgb(0 0 0 / 0.25);
+}
+.spotName {
+  font-family: Impact, "Arial Black", var(--font-instrument), sans-serif;
+  font-size: clamp(2.25rem, 8vw, 5.5rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+@keyframes spotlight {
+  0% { opacity: 0; transform: scale(0.9); }
+  5% { opacity: 1; transform: scale(1); }
+  93% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+/* The full list waits behind the spotlights until the last nominee has had its moment. */
+.gridReveal { animation: fade 500ms ease both; }
+
+/* A nominee card bursts in as its name is spoken. */
+.pop { animation: tile-pop 550ms cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes tile-pop { from { opacity: 0; transform: translateY(18px) scale(0.85); } }
+.slam { animation: slam 650ms cubic-bezier(.2, 1.5, .4, 1) both; animation-delay: calc(var(--i, 0) * 180ms); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes slam { from { opacity: 0; transform: scale(1.6) rotate(-3deg); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.2) rotate(-25deg); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes progress { from { width: 0; } to { width: 100%; } }
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes drift { to { transform: translate(180px, 180px); } }
+@keyframes suspense { 0% { opacity: 0; } 15%, 85% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes reveal { from { opacity: 0; transform: scale(0.6); } }
+@keyframes fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(110dvh) rotate(540deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage::before, .rays, .confetti { animation: none; display: none; }
+  .rise, .slam, .emoji, .reveal, .caption { animation-duration: 1ms; animation-delay: 0s; }
+  .pop { animation-duration: 1ms; }
+  .bottleWrap, .bottle, .halo, .wordTop, .wordBottom, .wordTag { animation: none; }
+  .suspense { display: none; }
+}

@@ -129,3 +129,12 @@ CREATE OR REPLACE TRIGGER category_creator_limit
 CREATE OR REPLACE TRIGGER nominee_creator_limit
   BEFORE INSERT OR UPDATE OF created_by, category_id ON nominees
   FOR EACH ROW EXECUTE FUNCTION enforce_submission_limit();
+
+-- Narração do Wrapped gerada pela ElevenLabs, endereçada pelo hash do texto.
+CREATE TABLE IF NOT EXISTS wrapped_narrations (
+  hash TEXT PRIMARY KEY,
+  audio BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Tempo de cada caractere da fala, para sincronizar a animação com a voz.
+ALTER TABLE wrapped_narrations ADD COLUMN IF NOT EXISTS alignment JSONB;

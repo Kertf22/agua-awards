@@ -129,6 +129,12 @@ export async function readMcpCategories() {
   return rows.map(toCategory);
 }
 
+/** Real scores even before the reveal date: callers must check admin access. */
+export async function readDatabaseWithResults() {
+  await ensureDatabase();
+  return readActiveSeason(getPool(), true);
+}
+
 /** MCP reads require an existing schema and must never run initialization or migrations. */
 export async function readMcpSeason() {
   const client = await getPool().connect();
@@ -145,7 +151,7 @@ export async function readMcpSeason() {
   }
 }
 
-async function readActiveSeason(pool: Pick<PoolClient, "query">) {
+async function readActiveSeason(pool: Pick<PoolClient, "query">, revealVotes = false) {
   const { rows: [season] } = await pool.query<{ id: string; results_at: Date | null; results_visible: boolean }>(
     "SELECT id, results_at, COALESCE(results_at <= now(), false) AS results_visible FROM seasons WHERE active",
   );
@@ -160,7 +166,7 @@ async function readActiveSeason(pool: Pick<PoolClient, "query">) {
     resultsAt: season?.results_at ?? null,
     resultsVisible,
     categories: categories.rows.map(toCategory),
-    nominees: nominees.rows.map(row => toNominee(resultsVisible ? row : { ...row, votes: 0 })),
+    nominees: nominees.rows.map(row => toNominee(resultsVisible || revealVotes ? row : { ...row, votes: 0 })),
   };
 }
 
