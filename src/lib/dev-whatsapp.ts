@@ -33,31 +33,31 @@ async function insertSubmission(client: PoolClient, submission: DevSubmission): 
   const entryId = randomUUID();
   let message: string;
   if (submission.operation === "create_category") {
-    const { categoryName, nomineeType } = submission.input;
+    const { categoryName, nomineeType, emoji = "🏆" } = submission.input;
     if (!cleanCategoryName(categoryName)) return reject("Use letras ou números no nome da categoria.");
     const slugs = await client.query<{ slug: string }>("SELECT slug FROM categories WHERE season_id=$1", [seasonId]);
     const slug = uniqueSlug(slugify(categoryName), slugs.rows.map(row => row.slug));
-    await client.query(`INSERT INTO categories(id, season_id, slug, name, nominee_type, created_by)
-      VALUES ($1,$2,$3,$4,$5,$6)`, [entryId, seasonId, slug, categoryName, nomineeType, userId]);
-    message = `Categoria criada: ${categoryName}.`;
+    await client.query(`INSERT INTO categories(id, season_id, slug, name, nominee_type, created_by, emoji)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)`, [entryId, seasonId, slug, categoryName, nomineeType, userId, emoji]);
+    message = `Categoria criada: ${emoji} ${categoryName}.`;
   } else {
-    const { categoryId, title, content } = submission.input;
+    const { categoryId, title, caption, content } = submission.input;
     const category = await client.query<{ name: string }>(`SELECT name FROM categories
       WHERE id=$1 AND season_id=$2 AND nominee_type=$3 FOR SHARE`, [categoryId, seasonId, content.type]);
     if (!category.rowCount) return reject("Categoria indisponível ou tipo incompatível. Confira !agua categorias.");
-    const bytes = content.type === "image" ? Buffer.from(content.base64, "base64") : null;
+    const bytes = content.type !== "text" && content.base64 ? Buffer.from(content.base64, "base64") : null;
     const mime = bytes && nominationImageType(bytes, MAX_NOMINEE_IMAGE_UPLOAD_BYTES);
     if (bytes && !mime) return reject("Envie JPEG, PNG ou WebP de até 4 MB.");
     const normalized = title.normalize("NFC").toLowerCase().replace(/\s+/gu, " ");
-    const hash = createHash("sha256").update(bytes ?? normalized).digest("hex");
-    if (!bytes) {
+    const hash = createHash("sha256").update(content.type === "image" && bytes ? bytes : normalized).digest("hex");
+    if (content.type !== "image") {
       const existing = await client.query(`SELECT 1 FROM nominees WHERE category_id=$1
         AND lower(regexp_replace(normalize(trim(title), NFC), '\\s+', ' ', 'g'))=$2 LIMIT 1`, [categoryId, normalized]);
       if (existing.rowCount) return reject("Essa indicação já existe na categoria.");
     }
-    await client.query(`INSERT INTO nominees(id, category_id, title, author, said_by, image_url, kind, created_by, dev_content_hash)
-      VALUES ($1,$2,$3,$4,$5,$6,'image',$7,$8)`, [entryId, categoryId, title, name,
-      content.type === "text" ? content.saidBy : null, bytes ? `/api/dev-media/${entryId}` : "", userId, hash]);
+    await client.query(`INSERT INTO nominees(id, category_id, title, author, said_by, image_url, kind, created_by, dev_content_hash, caption)
+      VALUES ($1,$2,$3,$4,$5,$6,'image',$7,$8,$9)`, [entryId, categoryId, title, name,
+      content.type === "text" ? content.saidBy : null, bytes ? `/api/dev-media/${entryId}` : "", userId, hash, caption ?? null]);
     if (bytes) await client.query("INSERT INTO dev_whatsapp_media(nominee_id,mime,body) VALUES ($1,$2,$3)", [entryId, mime, bytes]);
     message = `Indicação cadastrada em ${category.rows[0].name}.`;
   }

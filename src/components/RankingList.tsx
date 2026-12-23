@@ -65,7 +65,7 @@ export function RankingList({
             ) : null}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold">
-                {nominee.title}
+                {nominee.title}{nominee.caption && ` — ${nominee.caption}`}
               </span>
               <span className="block truncate text-xs text-faded sm:text-[13px]">
                 Criado por {nominee.author}

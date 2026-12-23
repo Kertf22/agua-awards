@@ -51,6 +51,7 @@ export function NomineeCard({
           <h3 className="font-display text-lg font-semibold leading-snug tracking-tight [overflow-wrap:anywhere]">
             {nominee.title}
           </h3>
+          {nominee.caption && <p className="mt-1 text-sm">{nominee.caption}</p>}
           <p className="mt-1 text-sm text-faded">Criado por {nominee.author}</p>
           {nominee.saidBy && <p className="text-sm text-faded">Dita por {nominee.saidBy}</p>}
         </div>

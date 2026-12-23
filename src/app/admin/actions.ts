@@ -65,7 +65,7 @@ export async function updateCategory(data: FormData) {
   const id = field(data, "id"); const name = field(data, "name").slice(0, 60);
   if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image") return "Selecione o tipo de indicação.";
+  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") return "Selecione o tipo de indicação.";
   try {
     await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
   } catch (error) { return categoryFailure(error); }
@@ -77,7 +77,7 @@ export async function addCategory(data: FormData) {
   if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const slug = `${slugify(name) || "categoria"}-${randomUUID().slice(0,8)}`;
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image") return "Selecione o tipo de indicação.";
+  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") return "Selecione o tipo de indicação.";
   const creator = await currentUser();
   if (!creator) redirect("/");
   try {
@@ -92,7 +92,7 @@ export async function deleteCategory(data: FormData) {
 export async function updateNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const title = field(data,"title").slice(0,280); if (title.length < 2) throw new Error("Título inválido.");
-  await getPool().query("UPDATE nominees SET title=$1, author=$2 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,60) || "Anônimo",field(data,"id")]); notifyChange();
+  await getPool().query("UPDATE nominees SET title=$1, author=$2, caption=$4 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,60) || "Anônimo",field(data,"id"),field(data,"caption").slice(0,280) || null]); notifyChange();
 }
 export async function deleteNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();

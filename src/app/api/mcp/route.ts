@@ -49,8 +49,8 @@ function createServer(write: boolean) {
     return result({
       nominees: nominees
         .filter(({ categoryId }) => categorySlug === undefined || categoryId === category?.id)
-        .map(({ id, categoryId, title, author, saidBy }) => ({
-          id, categoryId, title, author, saidBy,
+        .map(({ id, categoryId, title, caption, author, saidBy }) => ({
+          id, categoryId, title, caption, author, saidBy,
         })),
     });
   });

@@ -1,7 +1,7 @@
 import { setPanelOwner } from "../../src/lib/whatsapp-panel.ts";
 import { createDevWriter } from "./dev-whatsapp.ts";
 import { createParticipantRegistration } from "./participant-registration.ts";
-import { createNominationMedia } from "./nomination-media.ts";
+import { createNominationMedia, downloadProfilePhoto } from "./nomination-media.ts";
 import { createPreviewContext } from "./nomination-preview.ts";
 import { createCommandQueue } from "./command-queue.ts";
 import { classifyLunaIntent, lunaQuestion } from "./luna-intent.ts";
@@ -56,7 +56,12 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
   });
   const participants = createParticipantRegistration(db, group);
   const saveContext = createPreviewContext(db, participants);
-  const writer = devWrite ? createDevWriter(db, group, participants.ownerProfile, media.stage) : undefined;
+  let connected: WASocket | undefined;
+  const writer = devWrite ? createDevWriter(db, group, participants.ownerProfile, media.stage, undefined, undefined, async (jid, own) => {
+    const target = own ? connected?.user?.id : jid;
+    if (!connected || !target) return;
+    return downloadProfilePhoto(await connected.profilePictureUrl(target, "image", 5000));
+  }) : undefined;
   const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined, media.stage, writer);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
@@ -82,6 +87,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       }
     },
     startWorker(socket: WASocket) {
+      connected = socket;
       const registered = participants.connect(() => socket.user);
       setPanelOwner(db, group, devWrite ? participants.ownerProfile()?.phone ?? null : null);
       console.log(registered ? "Perfil da conta sincronizado na sandbox." : "Perfil do WhatsApp incompleto. Aguardando metadados.");
@@ -111,7 +117,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       try {
         await verifyTestGroup(socket, group);
         const original = await sendWithAck(socket, group, { text: "🧪 Teste: hoje eu chego cedo!" });
-        await sendWithAck(socket, group, { text: "!agua indica essa frase para Frase do ano" }, original);
+        await sendWithAck(socket, group, { text: "!agua indicar Frase do ano" }, original);
         return "Simulação enviada à fila do Grupo teste.";
       } finally {
         active = false;

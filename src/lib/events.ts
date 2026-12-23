@@ -1,4 +1,7 @@
 import "server-only";
+import { watchFile, unwatchFile } from "node:fs";
+import { join } from "node:path";
+import { isDevDatabase } from "./dev-database";
 import { EventEmitter } from "node:events";
 
 declare global {
@@ -16,5 +19,14 @@ export function emitUpdate() {
 /** Subscribe until the owning SSE connection calls the returned cleanup. */
 export function subscribeToUpdates(listener: () => void) {
   updates.on("update", listener);
-  return () => { updates.off("update", listener); };
+  // The participant sync runs in a separate process sharing the local sandbox directory.
+  const marker = isDevDatabase() ? join(process.cwd(), "bot/data/participants.changed") : null;
+  const changed = (current: import("node:fs").Stats) => {
+    if (current.nlink) listener();
+  };
+  if (marker) watchFile(marker, { persistent: false, interval: 500 }, changed);
+  return () => {
+    updates.off("update", listener);
+    if (marker) unwatchFile(marker, changed);
+  };
 }

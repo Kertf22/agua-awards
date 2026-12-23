@@ -24,7 +24,7 @@ export function createPreviewContext(db: DatabaseSync, participants: ReturnType<
     const body = normalizeMessageContent(message.message);
     const text = body?.conversation ?? body?.extendedTextMessage?.text ?? body?.imageMessage?.caption;
     const name = participants.observe(message, text);
-    const mentions = isNominationRequest(text) ? body?.extendedTextMessage?.contextInfo?.mentionedJid ?? [] : [];
+    const mentions = isNominationRequest(text) ? (body?.extendedTextMessage ?? body?.imageMessage)?.contextInfo?.mentionedJid ?? [] : [];
     if (name || mentions.length) save.run(remoteJid, id, name, mentions[0] ?? null, mentions.length);
   };
 }
@@ -62,9 +62,46 @@ export async function previewNomination(
   const header = "🧪 *Simulação de indicação* · Nada foi cadastrado.";
   const help = (reason: string) => ({ text: `${header}\n${reason}`, valid: false });
   if (Number(row.mention_count) > 1) return help("Mencione uma pessoa por vez.");
-  const requested = /\s+(?:para|pra|na|no|em)\s+(?:(?:a|o)\s+)?(?:categoria\s+)?(.+)$/iu.exec(row.content.trim())?.[1]?.trim();
+  const args = row.content.trim().replace(/^!agua\s+\S+\s*/iu, "");
+  const parsed = /^([^"“”]*?)(?:\s+(?:"([^"]+)"|“([^”]+)”))?$/u.exec(args);
+  const caption = displayText(parsed?.[2] ?? parsed?.[3] ?? "") || undefined;
+  if (!parsed || (caption?.length ?? 0) > 280) return help('Use uma legenda de até 280 caracteres entre aspas. Exemplo: !agua indicar Fotos "andresa"');
+  let requested = parsed[1].trim();
+  if (row.mention_id) requested = requested.replace(/(?:^|\s)@\S+(?=\s|$)/u, " ").trim();
+  // Keep earlier commands working without splitting names like "Prêmio para todos".
+  if (!/^!agua\s+indicar\b/iu.test(row.content.trim()) || /^(?:essa|esta|esse|este)\s/iu.test(requested)) {
+    requested = requested.replace(/^(?:(?:essa|esta|esse|este)\s+\S+\s+)?(?:para|pra|na|no|em)\s+(?:(?:a|o)\s+)?(?:categoria\s+)?/iu, "");
+  }
   if (!requested || requested.length > 120 || !cleanCategoryName(requested)) {
-    return help("Informe a categoria. Exemplo: !agua indica essa frase para Frase do ano");
+    return help("Informe a categoria. Exemplo: !agua indicar Frase do ano");
+  }
+  if (!row.mention_id && row.quoted_message_id && !row.quote_kind && row.kind !== "imageMessage") {
+    return help("Não encontrei a frase ou mídia no histórico deste grupo. Responda a uma mensagem capturada pelo bot.");
+  }
+  if (!row.mention_id && !row.quoted_message_id && row.kind !== "imageMessage") {
+    return help("Responda à mensagem original ou marque alguém com @ pelo WhatsApp.");
+  }
+  const key = cleanCategoryName(requested);
+  const season = await categories();
+  const names = season.filter(item => cleanCategoryName(item.name) === key);
+  const matches = names.length ? names : season.filter(item => cleanCategoryName(item.slug) === key);
+  if (matches.length !== 1) return help(`Categoria: ${displayText(requested)} (${matches.length ? "ambígua" : "não encontrada"}). Consulte !agua categorias.`);
+  const category = matches[0];
+  const person = typeof row.mention_id === "string" ? db.prepare(`SELECT ctx.sender_name, m.from_me FROM messages m
+    JOIN preview_context ctx ON ctx.group_id=m.group_id AND ctx.message_id=m.whatsapp_message_id
+    WHERE m.group_id=? AND m.sender_id=? AND ctx.sender_name IS NOT NULL ORDER BY m.rowid DESC LIMIT 1`).get(group, row.mention_id) : undefined;
+  const requester = `Solicitante: ${participant(row.sender_name, row.sender_id, row.from_me)}`;
+  const summary = (details: string[]) => [header, `Categoria: ${displayText(category.name)}`, ...details,
+    ...(caption ? [`Legenda: ${caption}`] : []), requester].join("\n");
+  if (category.nomineeType === "person") {
+    const name = row.mention_id ? person?.sender_name : row.author_name;
+    if (typeof name !== "string" || name.length < 2) return help("Não encontrei o nome. Responda a uma mensagem da pessoa com nome visível neste grupo.");
+    const jid = row.mention_id ?? row.author_id;
+    return {
+      text: summary([`Indicado: ${name}`]), valid: true,
+      nomination: { categoryId: category.id, title: name, caption, type: "person" as const,
+        jid: typeof jid === "string" ? jid : null, own: Boolean(row.mention_id ? person?.from_me : row.own_quote) },
+    };
   }
   const details: string[] = [];
   const media = row.kind === "imageMessage" ? row.kind : row.quote_kind;
@@ -88,33 +125,20 @@ export async function previewNomination(
       `Autor: ${participant(row.author_name, row.author_id, row.own_quote)}`);
   }
   if (typeof row.mention_id === "string") {
-    const person = db.prepare(`SELECT ctx.sender_name, m.from_me FROM messages m
-      LEFT JOIN preview_context ctx ON ctx.group_id=m.group_id AND ctx.message_id=m.whatsapp_message_id
-      WHERE m.group_id=? AND m.sender_id=? ORDER BY m.rowid DESC LIMIT 1`).get(group, row.mention_id);
     const mentioned = participant(person?.sender_name, row.mention_id, person?.from_me);
     details.push(`Indicado: ${mentioned}`);
     if (!row.quoted_message_id && !hasImage) title = saidBy = mentioned;
   }
-  if (!details.length) return help("Responda à frase original ou marque alguém com @ pelo WhatsApp.");
-  const key = cleanCategoryName(requested);
-  const season = await categories();
-  const names = season.filter(item => cleanCategoryName(item.name) === key);
-  const matches = names.length ? names : season.filter(item => cleanCategoryName(item.slug) === key);
-  const category = matches.length === 1 ? displayText(matches[0].name) : `${displayText(requested)} (${matches.length ? "ambígua" : "não encontrada"})`;
-  if (matches.length === 0) details.push("Consulte !agua categorias para ver as opções disponíveis.");
-  const requiresImage = matches.length === 1 && matches[0].nomineeType === "image";
+  const requiresImage = category.nomineeType === "image";
   if (requiresImage && hasImage && stageMedia) {
     if (!await stageMedia(source)) return help("Reenvie a imagem ou figurinha (JPEG, PNG ou WebP, até 4 MB) e tente novamente.");
     details.push("Arquivo recebido no ambiente de testes.");
   }
-  if (matches.length === 1 && requiresImage !== hasImage) {
-    details.push(requiresImage ? "Responda a uma imagem ou figurinha nesta categoria." : "Esta categoria aceita apenas texto.");
-  }
+  if (requiresImage !== hasImage) return help(requiresImage ? "Responda a uma imagem ou figurinha nesta categoria." : "Esta categoria aceita apenas texto.");
   return {
-    text: [header, `Categoria: ${category}`, ...details, `Solicitante: ${participant(row.sender_name, row.sender_id, row.from_me)}`].join("\n"),
-    valid: matches.length === 1 && requiresImage === hasImage,
-    nomination: matches.length === 1 && requiresImage === hasImage ? {
-      categoryId: matches[0].id, title, saidBy, mediaId: hasImage ? source : null,
-    } : undefined,
+    text: summary(details), valid: true,
+    nomination: hasImage
+      ? { categoryId: category.id, title, caption, type: "image" as const, mediaId: source }
+      : { categoryId: category.id, title, caption, type: "text" as const, saidBy },
   };
 }

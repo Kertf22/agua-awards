@@ -29,6 +29,7 @@ type NomineeRow = {
   category_id: string;
   title: string;
   author: string;
+  caption: string | null;
   said_by: string | null;
   image_url: string;
   kind: NomineeKind;
@@ -102,6 +103,7 @@ function toNominee(row: NomineeRow): Nominee {
     categoryId: row.category_id,
     title: row.title,
     author: row.author,
+    caption: row.caption ?? undefined,
     saidBy: row.said_by ?? undefined,
     imageUrl: row.image_url,
     kind: row.kind,
@@ -197,8 +199,8 @@ export async function insertCategory(category: Category, userId: string): Promis
 export async function insertNominee(nominee: Nominee, userId: string, nomineeType: NomineeType): Promise<boolean> {
   await ensureDatabase();
   const { rowCount } = await getPool().query(
-    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by, said_by)
-     SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $11 FROM categories
+    `INSERT INTO nominees (id, category_id, title, author, image_url, kind, votes, created_at, created_by, said_by, caption)
+     SELECT $1, id, $3, $4, $5, $6, $7, $8, $9, $11, $12 FROM categories
      WHERE id = $2 AND nominee_type = $10 AND season_id = (SELECT id FROM seasons WHERE active)
      FOR SHARE`,
     [
@@ -213,6 +215,7 @@ export async function insertNominee(nominee: Nominee, userId: string, nomineeTyp
       userId,
       nomineeType,
       nominee.saidBy ?? null,
+      nominee.caption ?? null,
     ],
   );
   return rowCount === 1;

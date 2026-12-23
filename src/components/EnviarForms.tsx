@@ -103,7 +103,7 @@ export function SubmitNomineeForm({
       {selectedCategory && selectedCategory.nomineeType !== "image" && (
         <div className="space-y-4">
           <label htmlFor={id + "-title"} className={labelClass}>
-            Nome ou frase *
+            {selectedCategory.nomineeType === "person" ? "Nome da pessoa *" : "Nome ou frase *"}
           </label>
           <input
             id={id + "-title"}
@@ -111,10 +111,14 @@ export function SubmitNomineeForm({
             required
             minLength={2}
             maxLength={280}
-            placeholder="Ex.: Marina, Gato julgando ou “Só mais cinco minutos”"
+            placeholder={selectedCategory.nomineeType === "person" ? "Ex.: Marina" : "Ex.: Só mais cinco minutos"}
             className={inputClass}
           />
-          <div>
+          {selectedCategory.nomineeType === "person" ? (
+            <label className={labelClass}>Foto (opcional)
+              <input type="file" name="stickerFile" accept="image/*" className={inputClass} />
+            </label>
+          ) : <div>
             <label htmlFor={id + "-saidBy"} className={labelClass}>Dita por</label>
             <input
               id={id + "-saidBy"}
@@ -127,7 +131,7 @@ export function SubmitNomineeForm({
             <p id={id + "-saidBy-help"} className="mt-1 text-xs text-faded">
               Deixe em branco se foi você.
             </p>
-          </div>
+          </div>}
         </div>
       )}
       {selectedCategory?.nomineeType === "image" && (
@@ -184,6 +188,9 @@ export function SubmitNomineeForm({
         </div>
       )}
 
+      {selectedCategory && <label className={labelClass}>Legenda (opcional)
+        <input name="caption" maxLength={280} className={inputClass} />
+      </label>}
       <ResultMessage message={result} />
       {resultHref ? (
         <Link
@@ -249,6 +256,7 @@ export function CreateCategoryForm() {
           <option value="" disabled>Escolha um tipo…</option>
           <option value="text">Texto</option>
           <option value="image">Imagem, figurinha ou GIF</option>
+          <option value="person">Pessoa</option>
         </select>
       </div>
       <div>

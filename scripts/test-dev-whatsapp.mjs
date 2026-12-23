@@ -1,4 +1,5 @@
 // bun scripts/test-dev-whatsapp.mjs — no configured connection, credentials or WhatsApp session.
+import { mock } from 'bun:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -71,6 +72,40 @@ try {
   await pool.query(`DELETE FROM categories WHERE nominee_type='image'`);
   assert.equal((await pool.query('SELECT * FROM dev_whatsapp_media')).rowCount, 0);
   assert.equal((await send(image)).status, 'replayed');
+  // Exercise the real MCP handler and SSE stream with only the Next runtime stubbed.
+  mock.module('server-only', () => ({}));
+  mock.module('next/cache', () => ({ revalidatePath() {} }));
+  globalThis.__aguaAwardsPool = pool;
+  process.env.MCP_ACCESS_TOKEN = 'read-only-test';
+  const { POST } = await import('../src/app/api/mcp/route.ts');
+  const { GET } = await import('../src/app/api/change/route.ts');
+  const reader = GET(new Request('http://localhost/api/change')).body.getReader();
+  const frame = async () => new TextDecoder().decode((await reader.read()).value);
+  assert.match(await frame(), /connected/);
+  async function call(name, args) {
+    const response = await POST(new Request('http://localhost/api/mcp', {
+      method: 'POST', headers: { authorization: 'Bearer test-only', 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }));
+    const json = await response.json();
+    return json.result.structuredContent.status;
+  }
+  const people = { ...identity, categoryName: 'Prêmio Chico Bento', nomineeType: 'person', emoji: '⭐', requestId: 'a'.repeat(64) };
+  assert.equal(await call('create_category', people), 'created');
+  assert.equal(await frame(), 'data: {"action":"update"}\n\n');
+  assert.deepEqual((await pool.query('SELECT emoji FROM categories ORDER BY nominee_type')).rows, [{ emoji: '⭐' }, { emoji: '🏆' }]);
+  const person = { ...identity, categoryId: await catId('person'), title: 'Ana', caption: 'andresa',
+    requestId: 'b'.repeat(64), content: { type: 'person', base64: body.toString('base64') } };
+  assert.equal(await call('create_nominee', person), 'created');
+  assert.equal(await frame(), 'data: {"action":"update"}\n\n');
+  assert.deepEqual((await pool.query('SELECT title, caption, body FROM nominees JOIN dev_whatsapp_media ON nominee_id=id')).rows,
+    [{ title: 'Ana', caption: 'andresa', body }]);
+  assert.equal(await call('create_nominee', person), 'replayed');
+  assert.equal(await call('create_nominee', { ...person, requestId: 'c'.repeat(64), content: { type: 'person' } }), 'rejected');
+  const pending = reader.read();
+  await reader.cancel();
+  assert.equal((await pending).done, true);
+  console.log('OK: MCP → pessoa com foto e legenda, um SSE por criação, nenhum em repetição ou rejeição.');
   mkdirSync(join(dir, 'bot/data'), { recursive: true });
   const sandbox = new Database(join(dir, 'bot/data/test-messages.sqlite'));
   sandbox.exec(`
@@ -90,8 +125,23 @@ try {
   const syncParticipants = () => execFileSync('node', [syncScript, '--once'], {
     cwd: dir, env: { PATH: process.env.PATH, DATABASE_URL: databaseUrl, NODE_ENV: 'development' },
   });
-  syncParticipants();
-  syncParticipants();
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    const stream = GET(new Request('http://localhost/api/change')).body.getReader();
+    await stream.read();
+    await Bun.sleep(550);
+    syncParticipants();
+    assert.equal(new TextDecoder().decode((await stream.read()).value), 'data: {"action":"update"}\n\n');
+    syncParticipants();
+    await Bun.sleep(750);
+    const extra = stream.read();
+    await stream.cancel();
+    assert.equal((await extra).done, true);
+    console.log('OK: cadastro automático em outro processo atualiza SSE apenas na inserção.');
+  } finally {
+    process.chdir(cwd);
+  }
   const access = new Database(join(dir, 'bot/data/test-messages.sqlite'));
   assert.deepEqual(access.query('SELECT actor_id,owner_id FROM sandbox_grants').all(), [{ actor_id: 'new', owner_id: 'owner' }]);
   assert.equal(access.query('SELECT count(*) n FROM sandbox_audit').get().n, 1);

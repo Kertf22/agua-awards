@@ -53,3 +53,21 @@ export function createNominationMedia(db: DatabaseSync, group: string, download 
     },
   };
 }
+
+/** Only fetch an authorized nominee's public WhatsApp photo. Never persist the signed URL. */
+export async function downloadProfilePhoto(url: string | undefined) {
+  if (!url) return;
+  const target = new URL(url);
+  if (target.protocol !== "https:" || !target.hostname.endsWith(".whatsapp.net")) return;
+  const response = await fetch(target, { redirect: "error", signal: AbortSignal.timeout(6000) });
+  if (!response.ok || !response.body) return;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of response.body) {
+    size += chunk.byteLength;
+    if (size > MAX_NOMINEE_IMAGE_UPLOAD_BYTES) return;
+    chunks.push(chunk);
+  }
+  const data = Buffer.concat(chunks);
+  if (nominationImageType(data, MAX_NOMINEE_IMAGE_UPLOAD_BYTES)) return data.toString("base64");
+}

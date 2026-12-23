@@ -63,3 +63,35 @@ test("fila não usa citação de outro grupo, corpo embutido ou IA para indicaç
   assert.equal(db.prepare("SELECT count(*) AS n FROM luna_requests").get()?.n, 0);
   db.close();
 });
+
+test("comando curto preserva categoria, frase e legenda e valida as aspas", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { capture } = createWhatsappSandbox(db, "100@g.us", group, true);
+  capture([original, request("ok", '!agua indicar premio chico bento "andresa"', "text"),
+    request("missing", '!agua indicar premio chico bento "andresa', "text"),
+    request("long", `!agua indicar premio chico bento "${"a".repeat(281)}"`, "text")]);
+  const list = async () => [{ ...category, name: "Prêmio Chico Bento" }];
+  const preview = await previewNomination(db, group, "ok", list);
+  assert.ok("nomination" in preview);
+  assert.deepEqual(preview.nomination, { categoryId: "1", type: "text", title: "Hoje chego cedo!", saidBy: "Ana", caption: "andresa" });
+  for (const id of ["missing", "long"]) assert.equal((await previewNomination(db, group, id, list)).valid, false);
+});
+
+test("Pessoa usa autor da mídia ou menção real e nunca identifica pela legenda", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { capture } = createWhatsappSandbox(db, "100@g.us", group);
+  const list = async () => [{ ...category, name: "Revelação", nomineeType: "person" as const }];
+  capture([{ ...original, message: { stickerMessage: {} } }, request("reply", "!agua indicar revelacao", "text"),
+    request("mention", '!agua indicar revelacao @1234 “estrela”', undefined, ["1234@lid"]),
+    request("fake", '!agua indicar revelacao "Ana"')]);
+  for (const id of ["reply", "mention"]) {
+    const result = await previewNomination(db, group, id, list, async () => assert.fail("não baixar a figurinha"));
+    assert.ok("nomination" in result && result.nomination.type === "person");
+    assert.equal(result.nomination.title, "Ana");
+    assert.equal(result.nomination.jid, "1234@lid");
+    assert.doesNotMatch(result.text, /@lid|1234/);
+  }
+  assert.equal((await previewNomination(db, group, "fake", list)).valid, false);
+});

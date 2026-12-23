@@ -4,11 +4,11 @@ import { z } from "zod";
 import { devSubmissionResult, type DevSubmission } from "../../src/lib/dev-submission.ts";
 
 const categories = z.object({
-  categories: z.array(z.object({ id: z.string(), slug: z.string(), cleanName: z.string().optional(), name: z.string(), emoji: z.string(), nomineeType: z.enum(["text", "image"]).optional() })),
+  categories: z.array(z.object({ id: z.string(), slug: z.string(), cleanName: z.string().optional(), name: z.string(), emoji: z.string(), nomineeType: z.enum(["text", "image", "person"]).optional() })),
 });
 const nominees = z.object({
   nominees: z.array(z.object({
-    id: z.string(), categoryId: z.string(), title: z.string(), author: z.string(), saidBy: z.string().nullish(),
+    id: z.string(), categoryId: z.string(), title: z.string(), caption: z.string().nullish(), author: z.string(), saidBy: z.string().nullish(),
   })),
 });
 const rankings = z.discriminatedUnion("resultsVisible", [

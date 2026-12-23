@@ -5,7 +5,7 @@ export type NomineeKind = "gif" | "image";
  */
 export const MAX_NOMINEE_IMAGE_UPLOAD_BYTES = 4 * 1024 * 1024;
 
-export type NomineeType = "text" | "image";
+export type NomineeType = "text" | "image" | "person";
 
 export type Category = {
   id: string;
@@ -23,6 +23,7 @@ export type Nominee = {
   categoryId: string;
   title: string;
   author: string;
+  caption?: string;
   saidBy?: string;
   /** Vazio quando a indicação tem apenas texto. */
   imageUrl: string;

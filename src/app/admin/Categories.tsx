@@ -22,6 +22,7 @@ function CategoryEditor({ category }: { category?: Category }) {
       <label>Tipo de indicação
         <select name="nomineeType" required defaultValue={category?.nomineeType ?? ""}>
           <option value="" disabled>Escolha um tipo</option><option value="text">Texto</option><option value="image">Imagem, figurinha ou GIF</option>
+          <option value="person">Pessoa</option>
         </select>
       </label>
     </AdminDialog>
@@ -37,12 +38,14 @@ function NomineeRow({ nominee, resultsVisible }: { nominee: Nominee; resultsVisi
       )}
       <div className={styles.grow}>
         <strong>{nominee.title}</strong>
+        {nominee.caption && <small>{nominee.caption}</small>}
         <small>{nominee.author}{resultsVisible && ` · ${nominee.votes} pontos`}</small>
       </div>
       <div className={styles.tools}>
         <AdminDialog variant="edit" title="Editar indicação" label={`Editar indicação ${nominee.title}`}
           action={updateNominee} confirm="Salvar" success="Indicação atualizada.">
           <input type="hidden" name="id" value={nominee.id} />
+          <label>Legenda<input name="caption" maxLength={280} defaultValue={nominee.caption} /></label>
           <label>Indicação<input name="title" required minLength={2} maxLength={280} defaultValue={nominee.title} /></label>
           <label>Autor<input name="author" maxLength={60} defaultValue={nominee.author} /></label>
         </AdminDialog>
@@ -66,7 +69,7 @@ function CategoryRow({ category, entries, resultsVisible }: { category: Category
           <span aria-hidden className={styles.emoji}>{category.emoji}</span>
           <span className={styles.grow}>
             <strong>{category.name}</strong>
-            <small>{category.nomineeType === "image" ? "Imagem" : "Texto"} · {entries.length === 1 ? "1 indicação" : `${entries.length} indicações`}</small>
+            <small>{category.nomineeType === "image" ? "Imagem" : category.nomineeType === "person" ? "Pessoa" : "Texto"} · {entries.length === 1 ? "1 indicação" : `${entries.length} indicações`}</small>
           </span>
         </button>
         <div className={styles.tools}>

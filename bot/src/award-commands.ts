@@ -39,7 +39,7 @@ export async function formatAwardQuery(command: AwardQuery, client: Pick<AwardsC
     }
     case "indicacoes": {
       const rows = await client.listNominees();
-      return formatList("*Indicações da temporada*", rows.map(row => row.title));
+      return formatList("*Indicações da temporada*", rows.map(row => row.caption ? `${row.title} — ${row.caption}` : row.title));
     }
     case "ranking": {
       const result = await client.getRankings();

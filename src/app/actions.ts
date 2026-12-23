@@ -125,7 +125,9 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
 
   const isImage = category.nomineeType === "image";
   const title = text(formData, "title");
-  const saidBy = isImage ? undefined : text(formData, "saidBy") || user.name;
+  const caption = text(formData, "caption");
+  if (caption.length > 280) return { ok: false, message: "Use até 280 caracteres na legenda." };
+  const saidBy = category.nomineeType !== "text" ? undefined : text(formData, "saidBy") || user.name;
   if (saidBy && saidBy.length > 60) {
     return { ok: false, message: "Use até 60 caracteres em Dita por." };
   }
@@ -138,8 +140,8 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   );
   if (quota.rowCount) return { ok: false, message: "Você já enviou 3 indicações nesta categoria." };
 
-  if (isImage) {
-    const file = formData.get("stickerFile");
+  const file = formData.get("stickerFile");
+  if (isImage || (category.nomineeType === "person" && file instanceof File && file.size)) {
     if (!(file instanceof File) || file.size === 0) {
       return { ok: false, message: "Esta categoria exige uma imagem ou GIF." };
     }
@@ -159,6 +161,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
       title: nomineeTitle,
       author: user.name,
       saidBy,
+      caption: caption || undefined,
       imageUrl,
       kind,
       votes: 0,
@@ -191,7 +194,7 @@ export async function createCategory(
   const description = text(formData, "description");
   const emoji = text(formData, "emoji") || "🏆";
   const nomineeType = text(formData, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image") {
+  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") {
     return { ok: false, message: "Escolha o tipo de indicação da categoria." };
   }
 

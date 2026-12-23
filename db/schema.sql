@@ -40,7 +40,10 @@ CREATE INDEX IF NOT EXISTS nominees_votes_idx ON nominees (votes DESC);
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
 
-ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT CHECK (nominee_type IN ('text', 'image'));
+ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT;
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_nominee_type_check,
+  ADD CONSTRAINT categories_nominee_type_check CHECK (nominee_type IN ('text', 'image', 'person'));
+ALTER TABLE nominees ADD COLUMN IF NOT EXISTS caption TEXT;
 UPDATE categories AS category
 SET nominee_type = CASE
   WHEN EXISTS (
