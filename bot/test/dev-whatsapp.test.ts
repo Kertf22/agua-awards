@@ -78,7 +78,7 @@ test("Pessoa envia nome e foto ao MCP sem JID e aceita foto privada", async t =>
   const queue = createCommandQueue(db, group, undefined, undefined, undefined, writer);
   const messageTimestamp = Math.floor(Date.now() / 1000);
   const key = { remoteJid: group, fromMe: true };
-  capture([{ key: { ...key, id: "create" }, messageTimestamp, message: { conversation: "!agua criar pessoa “Revelação do ano” 👩🏾‍💻" } }]);
+  capture([{ key: { ...key, id: "create" }, messageTimestamp, message: { conversation: '!agua criar pessoa “Revelação do ano" 👩🏾‍💻' } }]);
   for (const [id, pushName] of [["11", "Ana"], ["22", "Bia"]]) {
     capture([{ key: { remoteJid: group, id, participant: id + "@lid" }, pushName, messageTimestamp, message: { conversation: "Oi" } },
       { key: { ...key, id: "reply" + id }, messageTimestamp, message: { extendedTextMessage: {

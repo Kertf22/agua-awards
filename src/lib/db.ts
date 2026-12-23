@@ -98,12 +98,16 @@ function toCategory(row: CategoryRow): Category {
 }
 
 function toNominee(row: NomineeRow): Nominee {
+  // WhatsApp supplies a placeholder title for media, including older submissions.
+  const automaticTitle = row.image_url.startsWith("/api/dev-media/") &&
+    (row.title === "Figurinha do WhatsApp" || row.title === "Imagem do WhatsApp");
+  const title = automaticTitle ? row.caption?.trim() || row.title.replace(" do WhatsApp", "") : row.title;
   return {
     id: row.id,
     categoryId: row.category_id,
-    title: row.title,
+    title,
     author: row.author,
-    caption: row.caption ?? undefined,
+    caption: automaticTitle ? undefined : row.caption ?? undefined,
     saidBy: row.said_by ?? undefined,
     imageUrl: row.image_url,
     kind: row.kind,

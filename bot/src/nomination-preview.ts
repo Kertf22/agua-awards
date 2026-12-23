@@ -63,8 +63,8 @@ export async function previewNomination(
   const help = (reason: string) => ({ text: `${header}\n${reason}`, valid: false });
   if (Number(row.mention_count) > 1) return help("Mencione uma pessoa por vez.");
   const args = row.content.trim().replace(/^!agua\s+\S+\s*/iu, "");
-  const parsed = /^([^"“”]*?)(?:\s+(?:"([^"]+)"|“([^”]+)”))?$/u.exec(args);
-  const caption = displayText(parsed?.[2] ?? parsed?.[3] ?? "") || undefined;
+  const parsed = /^([^"“”]*?)(?:\s+["“]([^"“”]+)["”])?$/u.exec(args);
+  const caption = displayText(parsed?.[2] ?? "") || undefined;
   if (!parsed || (caption?.length ?? 0) > 280) return help('Use uma legenda de até 280 caracteres entre aspas. Exemplo: !agua indicar Fotos "andresa"');
   let requested = parsed[1].trim();
   if (row.mention_id) requested = requested.replace(/(?:^|\s)@\S+(?=\s|$)/u, " ").trim();

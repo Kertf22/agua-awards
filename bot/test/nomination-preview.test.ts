@@ -95,3 +95,21 @@ test("Pessoa usa autor da mídia ou menção real e nunca identifica pela legend
   }
   assert.equal((await previewNomination(db, group, "fake", list)).valid, false);
 });
+
+test("figurinha aceita aspas retas e curvas misturadas pelo teclado", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { capture } = createWhatsappSandbox(db, "100@g.us", group);
+  const list = async () => [{ ...category, name: "Piores figurinhas", nomineeType: "image" as const }];
+  capture([{ ...original, message: { stickerMessage: {} } }]);
+  for (const [id, command] of [
+    ["a", '!agua indicar Piores figurinhas "avante”'],
+    ["b", '!agua indicar Piores figurinhas “avante"'],
+    ["c", "!agua indicar Piores figurinhas “avante”"],
+  ]) {
+    capture([request(id, command, "text")]);
+    const result = await previewNomination(db, group, id, list, async source => source === "text");
+    assert.ok("nomination" in result && result.nomination.type === "image");
+    assert.equal(result.nomination.caption, "avante");
+  }
+});

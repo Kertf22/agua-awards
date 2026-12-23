@@ -31,15 +31,15 @@ export function createDevWriter(
     const identity = { ...profile, requestId: createHash("sha256").update(JSON.stringify([group, id])).digest("hex") };
     if (isCategoryRequest(text)) {
       const args = text.replace(/^!agua\s+\S+\s*/iu, "");
-      const match = /^(texto|imagem|pessoa)\s+(?:"([^"\r\n]+)"|“([^”\r\n]+)”)(?:\s*(\S+))?$/iu.exec(args);
+      const match = /^(texto|imagem|pessoa)\s+["“]([^"“”\r\n]+)["”](?:\s*(\S+))?$/iu.exec(args);
       const legacy = /^(?:a\s+)?categoria\s+(texto|imagem|pessoa)\s+(.+)$/iu.exec(args);
       const kind = (match ?? legacy)?.[1].toLowerCase();
       const types = new Map([["texto", "text"], ["imagem", "image"], ["pessoa", "person"]]);
       const input = devCategoryInput.safeParse({
         ...identity,
-        categoryName: match?.[2] ?? match?.[3] ?? legacy?.[2],
+        categoryName: match?.[2] ?? legacy?.[2],
         nomineeType: types.get(kind ?? ""),
-        emoji: match?.[4],
+        emoji: match?.[3],
       });
       if (!input.success) return reject('Use !agua criar pessoa "Revelação do ano" ⭐. Tipos: texto, imagem ou pessoa. Nome entre aspas (3 a 60 caracteres) e um emoji opcional.');
       return submit({ operation: "create_category", input: input.data });

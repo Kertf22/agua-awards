@@ -8,6 +8,7 @@ import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import pg from 'pg';
+import { readMcpSeason } from '../src/lib/db.ts';
 import { submitDevWhatsApp } from '../src/lib/dev-whatsapp.ts';
 import { createDevPhoneSession } from '../src/lib/dev-phone-login.ts';
 
@@ -50,9 +51,13 @@ try {
   const images = { ...category, input: { ...identity, categoryName: 'Figurinhas', nomineeType: 'image', requestId: '5'.repeat(64) } };
   assert.equal((await send(images)).status, 'created');
   const body = Buffer.from('RIFF____WEBP');
-  const image = { operation: 'create_nominee', input: { ...identity, categoryId: await catId('image'), requestId: '6'.repeat(64), title: 'Figurinha', content: { type: 'image', base64: body.toString('base64') } } };
+  const image = { operation: 'create_nominee', input: { ...identity, categoryId: await catId('image'), requestId: '6'.repeat(64), title: 'Figurinha do WhatsApp', caption: 'avante', content: { type: 'image', base64: body.toString('base64') } } };
   assert.equal((await send({ ...image, input: { ...image.input, content: text.input.content } })).status, 'rejected');
   assert.equal((await send(image)).status, 'created');
+  globalThis.__aguaAwardsPool = pool;
+  const sticker = (await readMcpSeason()).nominees.find(item => item.categoryId === image.input.categoryId);
+  assert.equal(sticker.title, 'avante');
+  assert.equal(sticker.caption, undefined);
   assert.deepEqual((await pool.query('SELECT body FROM dev_whatsapp_media')).rows[0].body, body);
   assert.equal((await send({ ...image, input: { ...image.input, requestId: '7'.repeat(64) } })).status, 'rejected');
   await pool.query(`INSERT INTO users(id,phone,name,name_key) VALUES ('web','+5511911111111','Teste','teste')`);
@@ -75,7 +80,6 @@ try {
   // Exercise the real MCP handler and SSE stream with only the Next runtime stubbed.
   mock.module('server-only', () => ({}));
   mock.module('next/cache', () => ({ revalidatePath() {} }));
-  globalThis.__aguaAwardsPool = pool;
   process.env.MCP_ACCESS_TOKEN = 'read-only-test';
   const { POST } = await import('../src/app/api/mcp/route.ts');
   const { GET } = await import('../src/app/api/change/route.ts');
