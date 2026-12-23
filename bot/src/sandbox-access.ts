@@ -71,7 +71,7 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
       if (!action) return deny("Use !agua acesso, !agua autorizar ou !agua revogar, sem informar telefones.");
       if (action === "acesso") {
         audit.run(row.id, row.actor_id, null, action, allowed ? "allowed" : "preview");
-        return { status: "access", message: isOwner ? "Você administra o acesso no Meu only."
+        return { status: "access", message: isOwner ? "Você administra o acesso no Grupo teste."
           : allowed ? "Você pode cadastrar categorias e indicações em DEV." : "Seu acesso permite consultas e prévias. Envie !agua cadastro para pedir autorização." };
       }
       if (!isOwner) return deny("Só a conta conectada pode alterar permissões.");

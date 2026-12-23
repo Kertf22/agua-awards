@@ -19,8 +19,8 @@ export function testGroupJid(main: string, candidate: string | undefined) {
 /** Check both the pinned JID and the current subject before enabling real tests. */
 export async function verifyTestGroup(socket: { groupMetadata(id: string): Promise<{ id: string; subject: string }> }, group: string) {
   const metadata = await socket.groupMetadata(group);
-  if (metadata.id !== group || metadata.subject.trim().toLowerCase() !== "meu only") {
-    throw new Error("Grupo de teste não corresponde ao Meu only.");
+  if (metadata.id !== group || metadata.subject.trim().toLowerCase() !== "grupo teste") {
+    throw new Error("Grupo de teste não corresponde ao Grupo teste.");
   }
 }
 
@@ -67,8 +67,8 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
     async diagnose(socket: WASocket) {
       await verifyTestGroup(socket, group);
       const groups = Object.values(await socket.groupFetchAllParticipating());
-      const matches = groups.filter(item => item.subject.toLowerCase().replace(/[^a-z]/g, "") === "meuonly");
-      console.log("Meu only · grupos com nome equivalente:", matches.length, "ID confirmado:", matches.some(item => item.id === group));
+      const matches = groups.filter(item => item.subject.toLowerCase().replace(/[^a-z]/g, "") === "grupoteste");
+      console.log("Grupo teste · grupos com nome equivalente:", matches.length, "ID confirmado:", matches.some(item => item.id === group));
       const text = "🔎 Água Awards · teste de sincronização";
       const savedMarker = db.prepare(`SELECT whatsapp_message_id, sent_at_seconds FROM messages
         WHERE group_id=? AND from_me=1 AND content=? AND sent_at_seconds>unixepoch()-1800
@@ -89,11 +89,11 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
         verify: () => verifyTestGroup(socket, group),
         async reply(key, original, text) {
           await sendWithAck(socket, group, { text }, { key, message: { conversation: original } });
-          console.log("Meu only · resposta confirmada pelo servidor");
+          console.log("Grupo teste · resposta confirmada pelo servidor");
         },
         async react(key, text) {
           await sendWithAck(socket, group, { react: { key, text } });
-          console.log(`Meu only · reação ${text} confirmada pelo servidor`);
+          console.log(`Grupo teste · reação ${text} confirmada pelo servidor`);
         },
       });
     },
@@ -101,7 +101,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       if (!lunaQuestion(`!agua ${command}`)) throw new Error("Comando inválido");
       await verifyTestGroup(socket, group);
       await sendWithAck(socket, group, { text: `!agua ${command}` });
-      return "Comando enviado ao Meu only. Aguardando execução pela fila.";
+      return "Comando enviado ao Grupo teste. Aguardando execução pela fila.";
     },
     verify: (socket: WASocket) => verifyTestGroup(socket, group),
     async simulate(socket: WASocket) {
@@ -112,7 +112,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
         await verifyTestGroup(socket, group);
         const original = await sendWithAck(socket, group, { text: "🧪 Teste: hoje eu chego cedo!" });
         await sendWithAck(socket, group, { text: "!agua indica essa frase para Frase do ano" }, original);
-        return "Simulação enviada à fila do Meu only.";
+        return "Simulação enviada à fila do Grupo teste.";
       } finally {
         active = false;
       }

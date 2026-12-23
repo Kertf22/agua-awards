@@ -43,7 +43,7 @@ export function createSandboxSync(group: string, accept: (messages: WAMessage[])
     else {
       pending.push(...complete);
       if (pending.length > 500) {
-        console.warn("Meu only: limite de eventos durante validação atingido.");
+        console.warn("Grupo teste: limite de eventos durante validação atingido.");
         pending.splice(0, pending.length - 500);
       }
     }

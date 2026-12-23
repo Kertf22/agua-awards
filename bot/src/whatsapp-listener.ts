@@ -45,7 +45,7 @@ if (sandbox && process.stdin.isTTY) {
         if (historyUntil > Date.now()) return;
         historyUntil = Date.now() + 60_000;
         await sandbox.diagnose(currentSocket);
-        console.log("Meu only · histórico solicitado ao celular (somente contagens).");
+        console.log("Grupo teste · histórico solicitado ao celular (somente contagens).");
         return;
       }
       if (devWrite && (line.trim() === "simular" || command && !parseAwardCommand(`!agua ${line.trim()}`))) {
@@ -91,16 +91,16 @@ function connectWhatsApp() {
       const result = sandbox.capture(messages);
       if (result?.inserted) void sandbox.queue.drain().catch(reportQueueFailure);
     } catch (error) {
-      log.warn({ code: error instanceof Error && "code" in error ? error.code : "unknown" }, "Meu only · falha ao gravar lote");
+      log.warn({ code: error instanceof Error && "code" in error ? error.code : "unknown" }, "Grupo teste · falha ao gravar lote");
     }
   });
   if (sandbox && sync) {
     socket.ws.on("CB:message", ({ attrs }: BinaryNode) => {
-      if (attrs.from === sandbox.group || attrs.recipient === sandbox.group) log.info("Meu only · pacote recebido");
+      if (attrs.from === sandbox.group || attrs.recipient === sandbox.group) log.info("Grupo teste · pacote recebido");
     });
     socket.ev.on("messages.update", updates => {
       const stats = sync.repair(updates.map(({ key, update }) => ({ ...update, key })));
-      if (stats) log.info(stats, "Meu only · conteúdo recuperado");
+      if (stats) log.info(stats, "Grupo teste · conteúdo recuperado");
     });
     socket.ev.on("messaging-history.set", ({ messages, chats, syncType }) => {
       if (currentSocket !== socket || Date.now() > historyUntil || syncType !== proto.HistorySync.HistorySyncType.ON_DEMAND) return;
@@ -112,7 +112,7 @@ function connectWhatsApp() {
         returned: messages.length, matching: scoped.length,
         latestSecondsAgo: latest ? Math.floor(Date.now()/1000) - latest : null,
         ...summarizeSandboxBatch(recent),
-      }, "Meu only · histórico dos últimos 30 minutos");
+      }, "Grupo teste · histórico dos últimos 30 minutos");
     });
   }
   if (capture) {
@@ -124,7 +124,7 @@ function connectWhatsApp() {
         stopListener("Falha ao gravar mensagens. Verifique o SQLite e o espaço em disco.");
       }
       const stats = sync?.receive(messages);
-      if (stats) log.info({ type, ...stats }, "Meu only · lote recebido");
+      if (stats) log.info({ type, ...stats }, "Grupo teste · lote recebido");
     });
   }
 
@@ -145,11 +145,11 @@ function connectWhatsApp() {
             void sandbox.startWorker(socket).catch(reportQueueFailure);
             sync?.activate();
             if (devWrite) console.log("Escrita DEV · testing · conta conectada e participantes autorizados");
-            console.log("Sandbox ativa · Meu only ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
+            console.log("Sandbox ativa · Grupo teste ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
           } catch {
             sync?.close();
             if (currentSocket === socket) currentSocket = undefined;
-            console.error("Sandbox desativada: não foi possível validar o Meu only.");
+            console.error("Sandbox desativada: não foi possível validar o Grupo teste.");
           }
         }
         return;

@@ -10,9 +10,11 @@ const sandbox = parseGroupJid("200@g.us");
 test("bloqueia o grupo principal, ausência de ID, nome divergente e ID divergente", async () => {
   for (const id of [undefined, main, "123@s.whatsapp.net"]) assert.throws(() => testGroupJid(main, id));
   const verify = (id: string, subject: string) => verifyTestGroup({ groupMetadata: async () => ({ id, subject }) }, sandbox);
-  await assert.rejects(verify(main, "Meu only"));
+  await assert.rejects(verify(main, "Grupo teste"));
   await assert.rejects(verify(sandbox, "Outro grupo"));
-  await verify(sandbox, "Meu only");
+  await assert.rejects(verify(sandbox, "Meu only"));
+  await verify(sandbox, "Grupo teste");
+  await verify(sandbox, " GRUPO TESTE ");
 });
 
 test("mantém os bancos isolados com lote misto e reentrega", () => {

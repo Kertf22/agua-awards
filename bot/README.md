@@ -25,9 +25,9 @@ A sessão vinculada tem acesso à conta inteira. O listener filtra por grupo ant
 
 Avise o grupo antes de ativar. `data/` contém credenciais e banco locais sem criptografia própria, ignorados pelo Git. Não há expurgo automático, nem ao trocar de grupo ou apagar mensagens no WhatsApp. Defina a retenção antes do uso contínuo. Para refazer o pareamento, pare o processo, desvincule o aparelho no celular e remova apenas `data/session/`.
 
-## Teste real no Meu only
+## Teste real no Grupo teste
 
-Com o listener parado, defina `WHATSAPP_TEST_GROUP_JID` em `bot/.env.test` com o ID do **Meu only**, diferente do grupo principal em `.env`. Execute `npm run sandbox` **em vez de** `npm start`. A mesma sessão mantém a captura principal e, após validar ID e nome, grava os novos eventos do grupo de testes em `data/test-messages.sqlite`. Não migra registros antigos. Os testes offline (`npm run verify`) não conectam ao WhatsApp.
+Com o listener parado, defina `WHATSAPP_TEST_GROUP_JID` em `bot/.env.test` com o ID do **Grupo teste**, diferente do grupo principal em `.env`. Execute `npm run sandbox` **em vez de** `npm start`. A mesma sessão mantém a captura principal e, após validar ID e nome, grava os novos eventos do grupo de testes em `data/test-messages.sqlite`. Não migra registros antigos. Os testes offline (`npm run verify`) não conectam ao WhatsApp.
 
 Aguarde “Sandbox ativa” e digite `teste` + Enter no terminal do listener (não no WhatsApp). Isso aciona um único teste real: texto, resposta citada e reação 👍. A cada execução o nome e o ID são validados novamente. O teste exige ACK do servidor para cada envio e verifica a citação no banco. ACK não comprova leitura por outro aparelho. Se faltar confirmação, confira o grupo antes de repetir. A reconexão não dispara testes. Ctrl+C e `npm start` voltam ao modo apenas principal.
 
@@ -37,19 +37,19 @@ Com o Next.js rodando e o esquema do PostgreSQL já inicializado, configure o me
 
 Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a temporada real. O cliente usa o SDK oficial via Streamable HTTP local, bloqueia redirecionamentos e com o token de leitura permite apenas `listCategories`, `listNominees` e `getRankings`. O servidor lê em transação PostgreSQL somente leitura, sem inicializar o banco. O teste é separado de `npm run verify` e não acessa WhatsApp nem IA.
 
-## Meu only com GPT-6 Luna (opcional)
+## Grupo teste com GPT-6 Luna (opcional)
 
-Execute `npm run sandbox:luna` **no lugar de** `npm run sandbox`, nunca em paralelo. Requer o CLI `pi` no PATH autenticado no provedor `openai-codex`, com o modelo `gpt-6-luna` disponível. O nível de raciocínio é `low`, sem fallback. Em outro painel, `npm run monitor:only` mostra métricas locais do Meu only a cada dois segundos. Não abre uma conexão nova. A hora no painel indica a atualização do SQLite, não a saúde da conexão.
+Execute `npm run sandbox:luna` **no lugar de** `npm run sandbox`, nunca em paralelo. Requer o CLI `pi` no PATH autenticado no provedor `openai-codex`, com o modelo `gpt-6-luna` disponível. O nível de raciocínio é `low`, sem fallback. Em outro painel, `npm run monitor:only` mostra métricas locais do Grupo teste a cada dois segundos. Não abre uma conexão nova. A hora no painel indica a atualização do SQLite, não a saúde da conexão.
 
-Envie `!agua quais categorias temos este ano?` no Meu only ou digite a mesma linha no terminal do listener. Comandos diretos continuam locais. Apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
+Envie `!agua quais categorias temos este ano?` no Grupo teste ou digite a mesma linha no terminal do listener. Comandos diretos continuam locais. Apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
 
 Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guarda a tentativa, a intenção validada, o tempo e o total de tokens informado pelo Pi (não é uma fatura). Se o modelo falhar, a fila registra a falha e continua. Para voltar a comandos diretos, encerre com Ctrl+C e rode `npm run sandbox`.
 
-## Gravações no DEV pelo Meu only
+## Gravações no DEV pelo Grupo teste
 
 1. Na raiz, com `DATABASE_URL` de DEV e uma temporada ativa, rode `node --env-file=.env.development.local scripts/prepare-dev-whatsapp.mjs`. O script verifica a URL e o banco conectado antes de migrar.
 2. Configure o mesmo segredo aleatório `MCP_DEV_WRITE_TOKEN` em `.env.development.local` e `bot/.env.test`, diferente de `MCP_ACCESS_TOKEN`. Não o defina em produção. Rode o site com `bun run dev`.
-3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Meu only**. Os demais começam em modo de prévia e precisam de autorização explícita para escrever. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
+3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Grupo teste**. Os demais começam em modo de prévia e precisam de autorização explícita para escrever. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
 
 Comandos novos da conta conectada ou de um participante autorizado gravam diretamente no banco `testing`, sem confirmação adicional:
 
@@ -63,17 +63,17 @@ A gravação guarda um recibo por mensagem, sem incluir JID, e protege contra re
 
 Testes isolados: na raiz, `bun scripts/test-dev-whatsapp.mjs` e `node scripts/test-participation.mjs` criam e descartam clusters locais (requerem `initdb` e `pg_ctl`).
 
-## Acesso e auditoria no Meu only
+## Acesso e auditoria no Grupo teste
 
 ### Aba Participantes
 
 Com o listener em `sandbox:dev`, abra [Administração](http://localhost:3000/admin) e selecione **Participantes** no Mac que executa o bot. Entre primeiro no site com o telefone cadastrado. O acesso administrativo exige usuário `admin`, `ADMIN_PASSWORD` definida em arquivo local ignorado e `ADMIN_SESSION_SECRET` de pelo menos 32 caracteres. Não há senha padrão. Use Node.js 22.13+ para o servidor Next.js. A aba de participantes do WhatsApp não está disponível em produção.
 
-A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Meu only; ela não pode ser alterada pelo painel. Para outro participante, aguarde a identificação por `!agua cadastro`, clique em **Atualizar**, confira o nome e os quatro dígitos finais e confirme **Liberar envios** ou **Revogar acesso**. Uma alteração simultânea invalida o formulário antigo. As permissões são as mesmas do WhatsApp; no histórico, IDs negativos representam alterações pelo painel.
+A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Grupo teste; ela não pode ser alterada pelo painel. Para outro participante, aguarde a identificação por `!agua cadastro`, clique em **Atualizar**, confira o nome e os quatro dígitos finais e confirme **Liberar envios** ou **Revogar acesso**. Uma alteração simultânea invalida o formulário antigo. As permissões são as mesmas do WhatsApp; no histórico, IDs negativos representam alterações pelo painel.
 
 ### Pelo WhatsApp
 
-Com `npm run sandbox:dev`, use **somente no Meu only**:
+Com `npm run sandbox:dev`, use **somente no Grupo teste**:
 
 1. O participante envia `!agua cadastro` do próprio WhatsApp. Não digite nome ou telefone. Aguarde a confirmação de identificação.
 2. A conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
@@ -87,19 +87,19 @@ A auditoria local mantém uma linha por comando DEV de acesso ou escrita, com re
 sqlite3 -readonly data/test-messages.sqlite "SELECT command_id,datetime(updated_at,'unixepoch','localtime'),operation,outcome FROM sandbox_audit ORDER BY command_id DESC LIMIT 20;"
 ```
 
-## Diagnóstico de captura no Meu only
+## Diagnóstico de captura no Grupo teste
 
 No terminal do listener, `diagnostico` confirma o grupo e pede ao celular até 20 mensagens anteriores a uma mensagem de referência. Envia uma referência visível se não houver uma dos últimos 30 minutos. O histórico sob demanda serve apenas para contagem: não é gravado nem reexecutado. Um retorno vazio não prova que a mensagem nunca foi enviada.
 
-Para diagnosticar uma tentativa ao vivo, compare os eventos `Meu only · pacote recebido` (transporte), `lote recebido` (Baileys), `conteúdo recuperado` (atualização de evento incompleto) e o painel da fila. Os logs não incluem texto, identificadores ou chaves de mídia. Na reconexão, até 500 eventos do grupo configurado aguardam a validação antes de entrar na sandbox.
+Para diagnosticar uma tentativa ao vivo, compare os eventos `Grupo teste · pacote recebido` (transporte), `lote recebido` (Baileys), `conteúdo recuperado` (atualização de evento incompleto) e o painel da fila. Os logs não incluem texto, identificadores ou chaves de mídia. Na reconexão, até 500 eventos do grupo configurado aguardam a validação antes de entrar na sandbox.
 
-## Cadastro e mídias no Meu only (modo de prévia, sem escrita DEV)
+## Cadastro e mídias no Grupo teste (modo de prévia, sem escrita DEV)
 
-- Não é necessário se cadastrar no chat. Após validar o Meu only, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. O antigo `!agua cadastro` apenas informa o estado; o texto enviado não define o nome. O registro não cria nem associa uma conta do site.
+- Não é necessário se cadastrar no chat. Após validar o Grupo teste, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. O antigo `!agua cadastro` apenas informa o estado; o texto enviado não define o nome. O registro não cria nem associa uma conta do site.
 - Para imagem ou figurinha, responda a ela com `!agua indica na categoria Piores figurinhas`. Uma foto também pode levar o comando na própria legenda. Apenas indicações explícitas em categoria de imagem baixam o arquivo (WebP, JPEG ou PNG, até 4 MB). Use uma das últimas 100 mídias disponíveis desde a conexão e reenvie se necessário. Mídias de visualização única não são baixadas.
 - Arquivos de prévia ficam apenas no SQLite local. A limpeza de anexos com 24 h ou mais ocorre ao iniciar a sandbox ou preparar outro anexo. Nenhuma mídia vai para a IA, UploadThing ou banco da premiação por esse fluxo. Não compartilhe `data/` nem os backups: incluem contatos, mensagens e arquivos privados.
 
-## Simulação de indicação (Meu only)
+## Simulação de indicação (Grupo teste)
 
 Responda a uma mensagem que o bot já capturou com `!agua indica essa frase para Frase do ano`, ou selecione uma pessoa na lista de menções do WhatsApp e envie `!agua indica @pessoa na categoria Nome da categoria`. Uma menção digitada como texto simples não identifica o participante. Para o teste sintético, digite `simular` no terminal do listener: serão enviados uma frase de teste e um comando citando essa frase.
 
@@ -107,9 +107,9 @@ O bot recupera o original **somente no grupo de testes**, não usa o texto embut
 
 👍 significa prévia completa, não cadastro. ❌ com `incomplete_preview` indica contexto insuficiente, categoria ausente ou ambígua, tipo incompatível ou arquivo indisponível.
 
-## Comandos no Meu only (somente sandbox)
+## Comandos no Grupo teste (somente sandbox)
 
-Depois de “Sandbox ativa”, envie um comando no **Meu only** ou digite apenas o nome no terminal do listener (por exemplo, `categorias`).
+Depois de “Sandbox ativa”, envie um comando no **Grupo teste** ou digite apenas o nome no terminal do listener (por exemplo, `categorias`).
 
 | WhatsApp | Comportamento |
 | --- | --- |
@@ -155,7 +155,7 @@ Em outro terminal, na pasta `bot/`, rode `npm run messages` após iniciar a capt
 Execute em painéis separados, a partir de `bot/`:
 
 - **Captura:** uma única instância de `npm start`, sem reinício automático ao editar arquivos. Nunca execute `groups` ou outro listener com a mesma sessão enquanto ela estiver ativa.
-- **Abas do bot:** `npm run monitor` (Grupo da Água) e `npm run monitor:only` (Meu Only) mostram a mesma sessão do WhatsApp, cada um com as mensagens do seu grupo. O primeiro mostra os lotes da captura principal; o segundo mostra a fila e o uso da Luna. Mantenha um único listener em uma terceira aba. A conexão compartilhada não confirma a validação da sandbox.
+- **Abas do bot:** `npm run monitor` (Grupo da Água) e `npm run monitor:only` (Grupo teste) mostram a mesma sessão do WhatsApp, cada um com as mensagens do seu grupo. O primeiro mostra os lotes da captura principal; o segundo mostra a fila e o uso da Luna. Mantenha um único listener em uma terceira aba. A conexão compartilhada não confirma a validação da sandbox.
 - **Monitor:** `caffeinate -i npm run monitor:dev` no Mac. Atualiza a cada 2 s sem mostrar textos ou autores. O total salvo vem do SQLite do grupo. A janela de 60 s usa o horário de gravação dos lotes, não o envio. Os contadores da sessão e o uptime começam no último evento de conexão em `data/bot.log`. O estado do WhatsApp é o último registrado, não um teste de rede. A cada 10 s, `lsof` verifica se há um gravador com o log aberto; sem essa confirmação o uptime fica oculto. Enquanto o monitor rodar, o Mac não dorme por inatividade; fechar a tampa ainda pode suspendê-lo.
 - **Prévia opcional:** `npm run monitor -- --messages` em um terminal privado mostra até 120 caracteres dos últimos cinco registros, sem gravá-los no log. Omita a opção para ocultar. `NO_COLOR=1` desliga cores. As falhas e desconexões contam eventos nos logs ainda retidos; se a conexão original já saiu dos arquivos, o monitor mostra apenas as métricas disponíveis, sem estimar uptime.
 - **Desenvolvimento:** `npm run test:watch` reexecuta os testes ao editar testes e dependências importadas. Use bancos temporários ou em memória, nunca a sessão real.

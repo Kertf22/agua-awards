@@ -24,7 +24,7 @@ async function withPanel<T>(readOnly: boolean, run: (db: PanelDatabase) => T) {
     db.exec("PRAGMA busy_timeout=2000");
     return run(db);
   } catch {
-    console.error("Não foi possível acessar o SQLite do painel Meu only.");
+    console.error("Não foi possível acessar o SQLite do painel Grupo teste.");
     return null;
   } finally {
     db?.close();

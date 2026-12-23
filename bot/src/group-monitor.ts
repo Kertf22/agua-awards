@@ -104,7 +104,7 @@ export function runGroupMonitor(mode: "main" | "only") {
     }
     const { state, connected, history, traffic } = session(now, main);
     const rows = [
-      line(`ÁGUA AWARDS  /  ${main ? "Grupo da Água" : "Meu Only"}  ·  ${new Date(now).toLocaleTimeString("pt-BR")}`, accent),
+      line(`ÁGUA AWARDS  /  ${main ? "Grupo da Água" : "Grupo teste"}  ·  ${new Date(now).toLocaleTimeString("pt-BR")}`, accent),
       line("─".repeat(Math.max(0, Math.min(width, 80))), 90),
       line("SESSÃO  /  WhatsApp compartilhado", accent),
       line(state, connected ? 32 : 33),
