@@ -1,0 +1,42 @@
+.remote {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: auto;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 1.25rem;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at top, #275342, #101f19 70%);
+  color: #fff6e6;
+  text-align: center;
+}
+.remote strong { font-size: .75rem; letter-spacing: .25em; color: #ffdb87; }
+.remote h1 { font-size: 2rem; font-weight: 700; letter-spacing: -.05em; }
+.pad {
+  margin: auto;
+  width: min(100%, 42rem);
+  height: min(100%, 46rem);
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: minmax(7rem, 1fr);
+  gap: .75rem;
+}
+.pad button {
+  border-radius: 1.6rem;
+  background: #fff5df;
+  color: #25392e;
+  font-weight: 700;
+  box-shadow: inset 0 -5px #0002;
+  touch-action: manipulation;
+  transition: transform .13s;
+}
+.pad button:nth-child(2) { color: white; background: #be322b; }
+.pad span { display: block; font-size: clamp(2.8rem, 9dvh, 5rem); line-height: 1.25; }
+.pad button:active, .pad button[data-active=true] { transform: scale(.93); background: #ffdb87; color: #25392e; }
+.pad:has(:disabled) button[data-active=false] { opacity: .65; }
+@media (orientation: landscape) {
+  .pad { grid-template-columns: repeat(3, 1fr); }
+  .remote { padding-block: .5rem; gap: .5rem; }
+  .remote h1 { display: none; }
+}

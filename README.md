@@ -144,3 +144,13 @@ Streamable HTTP e a URL `https://<host>/api/mcp`. Configure o cabeçalho
 - `list_categories` lista as categorias da temporada ativa.
 - `list_nominees` lista as indicações, com filtro opcional `categorySlug`.
 - `get_rankings` retorna posições e pontos após a divulgação, com o mesmo filtro opcional.
+
+## Reações ao vivo do Wrapped
+
+Configure `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` antes do build na Vercel ou no ambiente local. Use um projeto Supabase com canais públicos de Realtime habilitados e uma chave publicável. Nunca use uma chave secreta ou service_role. O banco atual continua igual. Sem configuração, o Wrapped funciona sem QR.
+
+1. Abra `/admin/wrapped` ou, em desenvolvimento, `/admin/wrapped/demo`. Use um endereço que o celular alcance.
+2. Escaneie o QR com o celular e entre no site se necessário. O botão “Reagir pelo celular” reabre o QR durante a exibição.
+3. Toque em Palmas e Jogar tomate. Confira a subida das palmas e o impacto no telão. Abra outra apresentação para confirmar o isolamento.
+
+Cada carregamento do telão cria um novo link. O canal público usa um identificador aleatório, sem dados pessoais. Quem obtiver o link pode publicar diretamente no canal. Cada celular usa Broadcast HTTP, com intervalo de um segundo na interface. Só o telão assina via WebSocket. O aviso de envio confirma a aceitação pelo serviço, não a presença do telão. No Free, monitore os picos de 100 mensagens/s por projeto, incluindo entregas. O limite no celular não garante um teto global.

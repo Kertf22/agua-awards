@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Soundtrack, WrappedNominee, WrappedSlide } from "@/lib/wrapped";
 import { startMusic, type Music } from "./music";
+import { LiveReactions } from "./LiveReactions";
 import styles from "./wrapped.module.css";
 
 /** Photo/video nominees each get the stage; the last one holds this long before the full list. */
@@ -176,6 +177,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   if (!started) {
     return (
       <div className={`${styles.stage} ${styles.themeMelon}`}>
+        <LiveReactions started={started} />
         <div className={styles.rays} aria-hidden />
         <div className={styles.center}>
           <Logo />
@@ -194,6 +196,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
       data-paused={paused || waiting || undefined}
       style={{ "--reveal": `${revealMs}ms` } as CSSProperties}
     >
+      <LiveReactions started={started} />
       <div className={styles.progress} aria-hidden>
         {slides.map((s, i) => (
           <span key={s.id} className={styles.track}>
