@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
-import { readWhatsAppPanel } from '../src/lib/whatsapp-panel.ts';
+import { changePanelAccess, readWhatsAppPanel } from '../src/lib/whatsapp-panel.ts';
 import { participantSnapshot } from '../src/lib/participant-snapshot.ts';
 import { loadDatabaseUrl } from './database-url.mjs';
 
@@ -12,10 +13,13 @@ if (process.env.NODE_ENV === 'production' || new URL(connectionString).pathname 
 }
 const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 8000, statement_timeout: 8000 });
 pool.on('error', () => console.error('Participantes DEV: conexão encerrada.'));
-const db = new DatabaseSync('bot/data/test-messages.sqlite', { readOnly: true });
+const sandboxPath = 'bot/data/test-messages.sqlite';
+if (!existsSync(sandboxPath)) throw new Error('Sandbox DEV ausente.');
+const db = new DatabaseSync(sandboxPath);
+db.exec('PRAGMA busy_timeout=2000');
 const once = process.argv.includes('--once');
 // Only a successful registration in the validated group qualifies, not an ordinary !agua command.
-async function createRegisteredAccounts(client, participants) {
+async function syncRegisteredAccess(client, { owner, participants }) {
   const lookup = db.prepare('SELECT phone FROM sandbox_participants WHERE actor_id=?');
   for (const person of participants) {
     if (!person.registered) continue;
@@ -30,7 +34,20 @@ async function createRegisteredAccounts(client, participants) {
       ON CONFLICT (phone) DO NOTHING`, [
       `wa-dev:${randomUUID()}`, phone, person.name, person.name.toLocaleLowerCase('pt-BR'), alternate,
     ]);
+    // Revision zero is checked again under the panel's write lock. Never undo a revocation.
+    if (person.id === owner || person.allowed || person.revision !== 0) continue;
+    const account = await client.query(`SELECT 1 FROM users WHERE phone=$1 AND id LIKE 'wa-dev:%'`, [phone]);
+    if (!account.rowCount) continue;
+    const result = changePanelAccess(db, { owner, actor: person.id, revision: 0, action: 'grant' });
+    if (result === 'invalid') throw new Error('Cadastro ou titular alterado.');
   }
+}
+
+function maskedParticipants(panel) {
+  return participantSnapshot.parse(panel.participants.map(person => ({
+    name: person.name, suffix: person.suffix,
+    status: person.id === panel.owner ? 'Titular' : person.allowed ? 'Envios liberados' : person.registered ? 'Só prévias' : 'Sem cadastro',
+  })));
 }
 
 let previous;
@@ -38,18 +55,18 @@ let lastSync = 0;
 async function sync() {
   const panel = readWhatsAppPanel(db);
   if (!panel) throw new Error('Grupo não validado.');
-  const people = participantSnapshot.parse(panel.participants.map(person => ({
-    name: person.name, suffix: person.suffix,
-    status: person.id === panel.owner ? 'Titular' : person.allowed ? 'Envios liberados' : person.registered ? 'Só prévias' : 'Sem cadastro',
-  })));
-  const payload = JSON.stringify(people);
-  const state = JSON.stringify(panel.participants);
+  const state = JSON.stringify([panel.owner, panel.participants]);
   if (previous === state && Date.now() - lastSync < 120000) return;
+  maskedParticipants(panel);
   const client = await pool.connect();
   try {
     const result = await client.query('SELECT current_database() AS db');
     if (result.rows[0]?.db !== 'testing') throw new Error('Banco incorreto.');
-    await createRegisteredAccounts(client, panel.participants);
+    await syncRegisteredAccess(client, panel);
+    const current = readWhatsAppPanel(db);
+    if (current?.owner !== panel.owner) throw new Error('Titular alterado.');
+    const people = maskedParticipants(current);
+    const payload = JSON.stringify(people);
     if (!previous) await client.query(`CREATE TABLE IF NOT EXISTS dev_participant_snapshot (
       singleton boolean PRIMARY KEY CHECK (singleton), people jsonb NOT NULL, synced_at timestamptz NOT NULL)`);
     await client.query(`INSERT INTO dev_participant_snapshot VALUES (true, $1::jsonb, now())

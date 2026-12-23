@@ -49,7 +49,7 @@ Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guard
 
 1. Na raiz, com `DATABASE_URL` de DEV e uma temporada ativa, rode `node --env-file=.env.development.local scripts/prepare-dev-whatsapp.mjs`. O script verifica a URL e o banco conectado antes de migrar.
 2. Configure o mesmo segredo aleatório `MCP_DEV_WRITE_TOKEN` em `.env.development.local` e `bot/.env.test`, diferente de `MCP_ACCESS_TOKEN`. Não o defina em produção. Rode o site com `bun run dev`.
-3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Grupo teste**. Os demais começam em modo de prévia e precisam de autorização explícita para escrever. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
+3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Grupo teste**. Os demais começam em modo de prévia. Com a sincronização DEV ativa, o primeiro `!agua cadastro` válido libera novos envios para contas do WhatsApp sem decisão de acesso anterior. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
 
 Comandos novos da conta conectada ou de um participante autorizado gravam diretamente no banco `testing`, sem confirmação adicional:
 
@@ -69,14 +69,14 @@ Testes isolados: na raiz, `bun scripts/test-dev-whatsapp.mjs` e `node scripts/te
 
 Com o listener em `sandbox:dev`, abra [Administração](http://localhost:3000/admin) e selecione **Participantes** no Mac que executa o bot. Entre primeiro no site com o telefone cadastrado. O acesso administrativo exige usuário `admin`, `ADMIN_PASSWORD` definida em arquivo local ignorado e `ADMIN_SESSION_SECRET` de pelo menos 32 caracteres. Não há senha padrão. Use Node.js 22.13+ para o servidor Next.js. A aba de participantes do WhatsApp não está disponível em produção.
 
-A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Grupo teste; ela não pode ser alterada pelo painel. Para outro participante, aguarde a identificação por `!agua cadastro`, clique em **Atualizar**, confira o nome e os quatro dígitos finais e confirme **Liberar envios** ou **Revogar acesso**. Uma alteração simultânea invalida o formulário antigo. As permissões são as mesmas do WhatsApp; no histórico, IDs negativos representam alterações pelo painel.
+A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Grupo teste; ela não pode ser alterada pelo painel. Para outro participante, aguarde a identificação por `!agua cadastro`, clique em **Atualizar**, confira o nome e os quatro dígitos finais e confirme **Liberar envios** ou **Revogar acesso**. Uma alteração simultânea invalida o formulário antigo. As permissões são as mesmas do WhatsApp; no histórico, IDs negativos representam alterações pelo painel ou pela sincronização DEV.
 
 ### Pelo WhatsApp
 
 Com `npm run sandbox:dev`, use **somente no Grupo teste**:
 
 1. O participante envia `!agua cadastro` do próprio WhatsApp. Não digite nome ou telefone. Aguarde a confirmação de identificação.
-2. A conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
+2. Aguarde o ciclo de sincronização (15 s) e confira com `!agua acesso`. Repetir o cadastro não desfaz uma revogação. Para liberar manualmente, a conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
 3. Qualquer participante pode enviar `!agua acesso` para ver seu nível. Consultas e prévias continuam disponíveis sem autorização de escrita. A permissão vale para novos pedidos e não concede administração. Só permita pessoas de confiança: a autorização libera publicações pelo bot em DEV. Revogá-la não remove o login do site.
 
 O bot usa o remetente da mensagem citada no grupo, não o texto incorporado à citação, o nome ou dígitos de um LID. A permissão persiste no SQLite, associada à conta conectada e ao grupo. Revogar impede novos envios pelo bot; não desfaz gravações, sessões web ou operações já em andamento.

@@ -79,17 +79,31 @@ try {
     INSERT INTO sandbox_participants VALUES ('g','owner','Titular','+551182222222'),
       ('g','new','Novo','+551183333333'),('g','web','Outro nome','+5511911111111'),
       ('g','legacy','Variante','+5511983333333'),('g','failed','Falha','+551184444444');
-    CREATE TABLE sandbox_grants(actor_id,owner_id,grant_id);
-    CREATE TABLE sandbox_audit(command_id,updated_at,operation,outcome,target_id,actor_id);
+    CREATE TABLE sandbox_grants(actor_id TEXT PRIMARY KEY,owner_id,grant_id,granted_at);
+    CREATE TABLE sandbox_audit(command_id INTEGER PRIMARY KEY,updated_at DEFAULT (unixepoch()),operation,outcome,target_id,actor_id);
     CREATE TABLE sandbox_command_actors AS SELECT group_id,actor_id,actor_id message_id FROM sandbox_participants WHERE actor_id!='owner';
     CREATE TABLE registration_results AS SELECT group_id,message_id,actor_id!='failed' registered FROM sandbox_command_actors;
   `);
   sandbox.close();
   const syncScript = fileURLToPath(new URL('./sync-dev-participants.mjs', import.meta.url));
   const databaseUrl = `postgres://tester@localhost/testing?host=${encodeURIComponent(dir)}&port=5432`;
-  for (let i = 0; i < 2; i++) execFileSync('node', [syncScript, '--once'], {
+  const syncParticipants = () => execFileSync('node', [syncScript, '--once'], {
     cwd: dir, env: { PATH: process.env.PATH, DATABASE_URL: databaseUrl, NODE_ENV: 'development' },
   });
+  syncParticipants();
+  syncParticipants();
+  const access = new Database(join(dir, 'bot/data/test-messages.sqlite'));
+  assert.deepEqual(access.query('SELECT actor_id,owner_id FROM sandbox_grants').all(), [{ actor_id: 'new', owner_id: 'owner' }]);
+  assert.equal(access.query('SELECT count(*) n FROM sandbox_audit').get().n, 1);
+  const snapshot = (await pool.query('SELECT people FROM dev_participant_snapshot')).rows[0].people;
+  assert.equal(snapshot.find(person => person.name === 'Novo').status, 'Envios liberados');
+  access.exec(`DELETE FROM sandbox_grants WHERE actor_id='new';
+    INSERT INTO sandbox_audit(command_id,actor_id,target_id,operation,outcome) VALUES(1,'owner','new','revogar','revoked');
+    INSERT INTO sandbox_command_actors VALUES ('g','new','again');
+    INSERT INTO registration_results VALUES ('g','again',1);`);
+  syncParticipants();
+  assert.equal(access.query('SELECT count(*) n FROM sandbox_grants').get().n, 0);
+  access.close();
   assert.equal(await createDevPhoneSession(pool, '+55 11 98333-3333', 'registered'), '');
   assert.equal((await pool.query('SELECT count(*)::int n FROM users')).rows[0].n, 4);
   assert.equal((await pool.query(`SELECT name FROM users WHERE id='web'`)).rows[0].name, 'Teste');
