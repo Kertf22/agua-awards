@@ -1,6 +1,6 @@
 # Água Awards — progresso em 22/12/2026
 
-**Fase 4.9 implementada em DEV.** O bot já recebe pedidos pelo WhatsApp, registra categorias e indicações no banco de desenvolvimento e compartilha as permissões com o painel administrativo. O próximo passo é validar esse fluxo com uma segunda pessoa real no **Meu only**. O grupo principal continua **somente para captura**.
+**Fase 4.9 implementada em DEV.** O bot já recebe pedidos pelo WhatsApp, registra categorias e indicações no banco de desenvolvimento e compartilha as permissões com o painel administrativo. A validação com uma segunda pessoa no **Meu only** (4.10) está em pausa. O grupo principal continua **somente para captura**.
 
 ## O que funciona hoje
 
@@ -40,7 +40,7 @@ bun scripts/test-dev-whatsapp.mjs
 (cd bot && npm run test:mcp)
 ```
 
-## Próxima validação · fase 4.10
+## Em pausa · fase 4.10
 
 - [ ] Convidar uma segunda pessoa de confiança para o Meu only. Pedir que envie `!agua cadastro` e `!agua acesso` e confirmar que ela inicia sem escrita.
 - [ ] Liberar envios pelo painel. Verificar se o participante consegue criar uma categoria e indicar uma mensagem citada ou imagem, com o próprio nome como criador.
@@ -52,8 +52,6 @@ bun scripts/test-dev-whatsapp.mjs
 
 - **Segurança:** a rotação da credencial compartilhada do Neon foi adiada. Coordenar a troca com a configuração da Vercel. Não registrar segredos em documentação, logs ou commits.
 - **Atualizações em tempo real:** `/api/change` usa SSE e um emissor em memória. Validar propagação entre instâncias na Vercel; a entrega entre processos ainda não está garantida.
-- **Fase 5:** Mosquitto e MQTT para publicar as métricas operacionais, sem conversas ou dados pessoais.
-- **Fase 6:** painel físico com ESP32 e OLED SSD1306 128×64.
 - **Fase 7:** levar o serviço contínuo do Mac ao homelab com reinício automático e backups protegidos.
 
 Consulte também o [README do site](README.md), as [regras de participação](CONTEXT.md) e o [guia do bot](bot/README.md).
