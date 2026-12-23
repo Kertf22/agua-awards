@@ -11,7 +11,7 @@
 }
 .invite button { padding: .7rem 1rem; font-size: .875rem; font-weight: 700; cursor: pointer; }
 .invite svg { display: block; margin: 0 auto .6rem; max-width: 24vmin; height: auto; }
-.layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
 .layer > div { position: absolute; translate: -50% -50%; line-height: 1; font-size: clamp(3rem, 8vmin, 7rem); }
 .float { animation: rise 2.3s ease-out both; }
 @keyframes rise {
