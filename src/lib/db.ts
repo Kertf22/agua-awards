@@ -121,6 +121,14 @@ export async function readDatabase(): Promise<Database & { resultsAt: Date | nul
   return readActiveSeason(getPool());
 }
 
+/** A nomination needs only the active category list, never the media or votes. */
+export async function readMcpCategories() {
+  const { rows } = await getPool().query<CategoryRow>(
+    "SELECT * FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active) ORDER BY created_at, slug",
+  );
+  return rows.map(toCategory);
+}
+
 /** MCP reads require an existing schema and must never run initialization or migrations. */
 export async function readMcpSeason() {
   const client = await getPool().connect();

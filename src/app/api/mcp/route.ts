@@ -6,7 +6,7 @@ import { findCategory } from "@/lib/participation";
 import { devCategoryInput, devNomineeInput, type DevSubmission } from "@/lib/dev-submission";
 import { devWhatsAppEnabled, submitDevWhatsApp } from "@/lib/dev-whatsapp";
 import { notifyChange } from "@/lib/notify-change";
-import { getPool, rankNominees, readMcpSeason } from "@/lib/db";
+import { getPool, rankNominees, readMcpCategories, readMcpSeason } from "@/lib/db";
 
 const readOnly = { readOnlyHint: true, openWorldHint: false };
 const categoryInput = { categorySlug: z.string().trim().min(1).optional() };
@@ -35,7 +35,7 @@ function createServer(write: boolean) {
     description: "Lista as categorias da temporada ativa.",
     annotations: readOnly,
   }, async () => {
-    const { categories } = await readMcpSeason();
+    const categories = await readMcpCategories();
     return result({ categories });
   });
 
@@ -113,6 +113,8 @@ export async function POST(request: Request) {
   const server = createServer(write);
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
+    // Authenticated DEV writes carry the WebP and sound as base64 inside JSON.
+    maxRequestBodySize: write ? 24 * 1024 * 1024 : undefined,
   });
   await server.connect(transport);
 

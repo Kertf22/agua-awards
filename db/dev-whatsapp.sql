@@ -21,3 +21,16 @@ CREATE TABLE IF NOT EXISTS dev_whatsapp_media (
   mime text NOT NULL CHECK (mime IN ('image/jpeg','image/png','image/webp')),
   body bytea NOT NULL CHECK (octet_length(body) BETWEEN 12 AND 4194304)
 );
+
+-- Upgrade existing DEV installations and keep the original limit for silent images.
+ALTER TABLE dev_whatsapp_media
+  ADD COLUMN IF NOT EXISTS audio_mime text,
+  ADD COLUMN IF NOT EXISTS audio bytea,
+  DROP CONSTRAINT IF EXISTS dev_whatsapp_media_body_check,
+  DROP CONSTRAINT IF EXISTS dev_whatsapp_media_payload_check;
+ALTER TABLE dev_whatsapp_media ADD CONSTRAINT dev_whatsapp_media_payload_check CHECK (
+  (audio IS NULL AND audio_mime IS NULL AND octet_length(body) BETWEEN 12 AND 4194304)
+  OR (audio IS NOT NULL AND audio_mime IS NOT NULL AND audio_mime IN ('audio/ogg','audio/mp4')
+      AND mime='image/webp' AND octet_length(body) BETWEEN 12 AND 16777216
+      AND octet_length(audio) BETWEEN 12 AND 1000000)
+);

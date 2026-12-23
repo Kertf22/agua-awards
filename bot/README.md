@@ -49,15 +49,21 @@ Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guard
 
 1. Na raiz, com `DATABASE_URL` de DEV e uma temporada ativa, rode `node --env-file=.env.development.local scripts/prepare-dev-whatsapp.mjs`. O script verifica a URL e o banco conectado antes de migrar.
 2. Configure o mesmo segredo aleatório `MCP_DEV_WRITE_TOKEN` em `.env.development.local` e `bot/.env.test`, diferente de `MCP_ACCESS_TOKEN`. Não o defina em produção. Rode o site com `bun run dev`.
-3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Grupo teste**. Os demais começam em modo de prévia. Com a sincronização DEV ativa, o primeiro `!agua cadastro` válido libera novos envios para contas do WhatsApp sem decisão de acesso anterior. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
+3. Em `bot/`, com o listener anterior parado, execute **somente** `npm run sandbox:dev`. A conta conectada pode fazer cadastros no **Grupo teste**. Os demais começam em modo de prévia. O primeiro `!agua cadastro` válido executa a sincronização DEV antes de confirmar a liberação de novos envios. O ciclo periódico continua como contingência. O grupo principal continua sem comandos. Para desativar a escrita, pare o listener e volte a `npm run sandbox:luna`.
 
-Comandos novos da conta conectada ou de um participante autorizado gravam diretamente no banco `testing`, sem confirmação adicional:
+A conta conectada e participantes autorizados gravam em `testing`. Números e nomes exatos dispensam confirmação quando o conteúdo foi indicado explicitamente.
+
+- Consulte `!agua categorias`. O número corresponde à posição na lista atual da temporada. Use `!agua indicar 3` ou `!agua indicar 3 @Andresa "A própria lenda"`. Para uma categoria com nome numérico, use aspas.
+- Com nome parcial ou erro de digitação, por exemplo `!agua indicar "premio chico" @Andresa`, o bot sugere a categoria mais próxima.
+- Sem responder a uma mensagem, use `!agua indicar "Piores" "melhor áudio"`. O bot procura sua última foto ou figurinha dos cinco minutos anteriores. Mesmo respondendo diretamente, só pode indicar mídia que você enviou. Para texto, vale a última frase do grupo nesse intervalo. Para pessoas, mencione o contato ou responda à mensagem dele.
+- Quando o bot deduz a categoria ou o conteúdo, pergunta uma vez. Envie apenas `sim` ou `não`, solto no grupo ou respondendo à pergunta do bot. Só vale a resposta do solicitante em até dois minutos. Sem resposta, a indicação expira em silêncio. Uma nova indicação substitui a anterior ainda sem resposta.
+- Use aspas retas ou curvas para o nome. Se faltar só a aspa final da legenda, o bot completa e pede confirmação. A forma antiga sem aspas continua aceita.
 
 - `!agua criar texto "Frase do ano"` ou `!agua criar imagem “Melhores fotos” 📷`. O emoji é opcional. Sem ele, a categoria recebe 🏆.
-- `!agua criar pessoa "Revelação do ano" ⭐`. Responda a uma mensagem da pessoa com `!agua indicar Revelação do ano` ou envie `!agua indicar Revelação do ano @pessoa` usando a lista de menções. O bot usa o nome observado no grupo e tenta obter a foto de perfil na gravação autorizada. Se a foto estiver indisponível, salva só o nome.
-- Para qualquer tipo, acrescente uma legenda opcional de até 280 caracteres entre aspas no fim. Exemplo ao responder a uma figurinha: `!agua indicar premio chico bento "andresa"`. A legenda não seleciona um contato.
-- Responda a uma frase capturada com `!agua indicar Frase do ano`.
-- Responda à figurinha com `!agua indicar Piores figurinhas` ou envie uma foto com a legenda `!agua indicar Melhores fotos`.
+- `!agua criar pessoa "Revelação do ano" ⭐`. Responda a uma mensagem da pessoa com `!agua indicar "Revelação do ano"` ou envie `!agua indicar "Revelação do ano" @pessoa` usando a lista de menções. O bot usa o nome observado no grupo e tenta obter a foto de perfil na gravação autorizada. Se a foto estiver indisponível, salva só o nome.
+- Para qualquer tipo, acrescente uma legenda opcional de até 280 caracteres entre aspas no fim. Exemplo ao responder a uma figurinha: `!agua indicar "premio chico bento" "andresa"`. A legenda não seleciona um contato.
+- Responda a uma frase capturada com `!agua indicar "Frase do ano"`.
+- Responda à figurinha com `!agua indicar "Piores figurinhas"` ou envie uma foto com a legenda `!agua indicar "Melhores fotos"`.
 
 A resposta de sucesso começa com **🧪 DEV**. Não há publicação automática de prévias antigas. A identificação usa o perfil da conta conectada; se o telefone já pertencer a uma conta do site, o cadastro é bloqueado até verificação. No site em DEV (`testing`), entre só com o telefone cadastrado. O prefixo +55 79 é editável. O site procura o número exato primeiro e aceita também um celular brasileiro com o nono dígito quando o WhatsApp usa o formato antigo. Isso não verifica posse do telefone; mantenha o DEV privado.
 
@@ -78,7 +84,7 @@ A lista vem do SQLite da sandbox. O bot registra a conta titular ao validar o Gr
 Com `npm run sandbox:dev`, use **somente no Grupo teste**:
 
 1. O participante envia `!agua cadastro` do próprio WhatsApp. Não digite nome ou telefone. Aguarde a confirmação de identificação.
-2. Aguarde o ciclo de sincronização (15 s) e confira com `!agua acesso`. Repetir o cadastro não desfaz uma revogação. Para liberar manualmente, a conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
+2. Após a confirmação, já é possível criar e consultar categorias e indicações. Se a sincronização estiver pendente, aguarde 15 s e confira com `!agua acesso`. Repetir o cadastro não desfaz uma revogação. Para liberar manualmente, a conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
 3. Qualquer participante pode enviar `!agua acesso` para ver seu nível. Consultas e prévias continuam disponíveis sem autorização de escrita. A permissão vale para novos pedidos e não concede administração. Só permita pessoas de confiança: a autorização libera publicações pelo bot em DEV. Revogá-la não remove o login do site.
 
 O bot usa o remetente da mensagem citada no grupo, não o texto incorporado à citação, o nome ou dígitos de um LID. A permissão persiste no SQLite, associada à conta conectada e ao grupo. Revogar impede novos envios pelo bot; não desfaz gravações, sessões web ou operações já em andamento.
@@ -98,14 +104,14 @@ Para diagnosticar uma tentativa ao vivo, compare os eventos `Grupo teste · paco
 ## Cadastro e mídias no Grupo teste (modo de prévia, sem escrita DEV)
 
 - Não é necessário se cadastrar no chat. Após validar o Grupo teste, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. `!agua cadastro` registra a identificação do remetente; o texto enviado não define o nome. Com `scripts/sync-dev-participants.mjs` ativo, o cadastro bem-sucedido cria a conta de login em `testing` sem exigir uma publicação.
-- Para imagem ou figurinha, responda a ela com `!agua indicar Piores figurinhas`. Uma foto também pode levar o comando na própria legenda. Apenas indicações explícitas em categoria de imagem baixam o arquivo (WebP, JPEG ou PNG, até 4 MB). Use uma das últimas 100 mídias disponíveis desde a conexão e reenvie se necessário. Mídias de visualização única não são baixadas.
+- Para imagem ou figurinha, responda a ela com `!agua indicar "Piores figurinhas"`. Uma foto também pode levar o comando na própria legenda. Apenas indicações explícitas em categoria de imagem baixam o arquivo (WebP, JPEG ou PNG, até 4 MB). Figurinhas com som aceitam WebP de até 16 MB e áudio Ogg Opus ou M4A de até 1 MB. O som fica disponível no cartão da indicação. Use uma das últimas 100 mídias disponíveis desde a conexão e reenvie se necessário. Mídias de visualização única não são baixadas.
 - Arquivos de prévia ficam apenas no SQLite local. A limpeza de anexos com 24 h ou mais ocorre ao iniciar a sandbox ou preparar outro anexo. Nenhuma mídia vai para a IA, UploadThing ou banco da premiação por esse fluxo. Não compartilhe `data/` nem os backups: incluem contatos, mensagens e arquivos privados.
 
 ## Simulação de indicação (Grupo teste)
 
-Responda a uma mensagem que o bot já capturou com `!agua indicar Frase do ano`, ou selecione uma pessoa na lista de menções do WhatsApp e envie `!agua indicar Nome da categoria @pessoa`. Uma menção digitada como texto simples não identifica o participante. Para o teste sintético, digite `simular` no terminal do listener: serão enviados uma frase de teste e um comando citando essa frase.
+Responda a uma mensagem que o bot já capturou com `!agua indicar "Frase do ano"`, ou selecione uma pessoa na lista de menções do WhatsApp e envie `!agua indicar "Nome da categoria" @pessoa`. Uma menção digitada como texto simples não identifica o participante. Para o teste sintético, digite `simular` no terminal do listener: serão enviados uma frase de teste e um comando citando essa frase.
 
-O bot recupera o original **somente no grupo de testes**, não usa o texto embutido da citação e consulta a lista de categorias via MCP. O nome ou slug deve corresponder sem ambiguidade. A prévia indica quem solicitou, o autor da citação e/ou a pessoa mencionada. Nomes de exibição são informativos, não comprovam identidade. Se não houver nome disponível, usa um identificador parcial. O SQLite da sandbox armazena esses nomes e metadados de menções; esse fluxo não chama a Luna nem cria indicações no PostgreSQL.
+O bot recupera o original **somente no grupo de testes**, não usa o texto embutido da citação e consulta a lista de categorias via MCP. O bot aceita número, nome ou slug e pede confirmação para sugestões aproximadas ou ambíguas. A prévia mantém o autor da frase e a pessoa indicada quando aplicável. Nomes de exibição são informativos, não comprovam identidade. Se não houver nome disponível, usa um identificador parcial. O SQLite da sandbox armazena esses nomes e metadados de menções; esse fluxo não chama a Luna nem cria indicações no PostgreSQL.
 
 👍 significa prévia completa, não cadastro. ❌ com `incomplete_preview` indica contexto insuficiente, categoria ausente ou ambígua, tipo incompatível ou arquivo indisponível.
 
@@ -115,6 +121,7 @@ Depois de “Sandbox ativa”, envie um comando no **Grupo teste** ou digite ape
 
 | WhatsApp | Comportamento |
 | --- | --- |
+| `!agua site` | Envia https://agua-awards.vercel.app sem consultar MCP ou Luna. |
 | `!agua ping` | Valida as reações sem usar MCP. |
 | `!agua categorias` | Lista os nomes das categorias da temporada. |
 | `!agua indicacoes` ou `!agua indicações` | Lista os títulos das indicações. |
@@ -122,7 +129,9 @@ Depois de “Sandbox ativa”, envie um comando no **Grupo teste** ou digite ape
 
 As consultas dependem do servidor MCP local e não usam IA. O terminal não chama o worker diretamente: o envio passa pelo evento de mensagem do WhatsApp. O grupo principal continua somente em leitura. `npm start` não ativa a fila.
 
-Entram na fila os comandos de texto novos e as indicações em legendas de imagens. Reentregas do mesmo ID não criam outro comando. A inserção da mensagem e do comando é atômica no SQLite da sandbox. O worker verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os comandos do banco de testes. A primeira inicialização migra o histórico da tabela `ping_commands` para `commands` sem reprocessar pings concluídos.
+O bot ignora silenciosamente comandos repetidos do mesmo remetente no grupo enquanto o primeiro está pendente ou em execução e por 5 segundos após sucesso. Uma falha libera nova tentativa com outra mensagem. Indicações distinguem mensagem citada, menções, legenda e conteúdo da foto. Autorizar e revogar continuam disponíveis para permitir mudanças de acesso imediatas.
+
+Entram na fila os comandos de texto novos e as indicações em legendas de imagens. Reentregas do mesmo ID não criam outro comando. A inserção da mensagem e do comando é atômica no SQLite da sandbox. Até três comandos rodam em paralelo. Criação de categoria e comandos de acesso aguardam os anteriores e bloqueiam os seguintes até terminar. Cada comando verifica o grupo e aguarda a confirmação de 🤖 e depois 👍. Em caso de erro de reação, tenta ❌; se a validação do grupo falhar, não envia nada. O painel agrega todos os comandos do banco de testes. A primeira inicialização migra o histórico da tabela `ping_commands` para `commands` sem reprocessar pings concluídos.
 
 Após reiniciar, o worker retoma pendentes e interrompidos. Uma interrupção entre ACK e persistência pode repetir uma reação; mensagens duplicadas não criam outro comando. Falhas finais não são reenviadas automaticamente. Se houve interrupção após o início do envio de texto, a fila registra `reply_uncertain` em vez de arriscar uma resposta duplicada. Para ver o histórico sem exibir conversas:
 

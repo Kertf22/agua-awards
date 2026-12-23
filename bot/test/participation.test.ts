@@ -25,8 +25,8 @@ test("prévia aceita figurinha ou foto citada e foto com legenda, sem acionar a 
   const { capture } = createWhatsappSandbox(db, "100@g.us", group, true);
   const text = "!agua indica na categoria PioresFIGURINHAS!!";
   for (const kind of ["imageMessage", "stickerMessage"]) {
-    capture([{ key: { remoteJid: group, id: kind }, message: { [kind]: {} } },
-      { key: { remoteJid: group, id: `reply-${kind}` }, message: { extendedTextMessage: { text, contextInfo: { stanzaId: kind } } } }]);
+    capture([{ key: { remoteJid: group, participant: "1234@lid", id: kind }, message: { [kind]: {} } },
+      { key: { remoteJid: group, participant: "1234@lid", id: `reply-${kind}` }, message: { extendedTextMessage: { text, contextInfo: { stanzaId: kind } } } }]);
     const result = await previewNomination(db, group, `reply-${kind}`, categories);
     assert.equal(result.valid, true);
     assert.match(result.text, kind === "imageMessage" ? /Mídia: imagem/ : /Mídia: figurinha/);
@@ -55,8 +55,11 @@ test("baixa somente mídia indicada e limita formato, tamanho, origem e reentreg
   assert.equal(await media.stage("ok"), true);
   assert.equal(await media.stage("ok"), true);
   assert.equal(downloads, 1);
-  assert.equal(await media.stage("bad"), false);
-  assert.equal(await media.stage("big"), false);
+  const errors: string[] = [];
+  assert.equal(await media.stage("bad", reason => errors.push(reason)), false);
+  assert.equal(await media.stage("big", reason => errors.push(reason)), false);
+  assert.match(errors[0], /WebP/);
+  assert.match(errors[1], /4 MB/);
   assert.equal(db.prepare("SELECT count(*) AS n FROM preview_attachments").get()?.n, 1);
   db.close();
 });
@@ -99,4 +102,20 @@ test("cadastro automático no primeiro comando, sem usar LID, texto manual ou me
   assert.doesNotMatch(replies[0], /55119/);
   assert.equal(db.prepare("SELECT count(*) AS n FROM luna_requests").get()?.n, 0);
   db.close();
+});
+
+test("avisa antes de pedir confirmação se a figurinha ficou indisponível após reinício", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const { capture } = createWhatsappSandbox(db, "100@g.us", group);
+  const media = createNominationMedia(db, group);
+  const key = { remoteJid: group, fromMe: true };
+  capture([{ key: { ...key, id: "old" }, message: { stickerMessage: {} } },
+    { key: { ...key, id: "ask" }, message: { extendedTextMessage: {
+      text: '!agua indicar “Piores” "melhor audio', contextInfo: { stanzaId: "old" },
+    } } }]);
+  const result = await previewNomination(db, group, "ask", categories, media.stage);
+  assert.match(result.text, /Reenvie/);
+  assert.doesNotMatch(result.text, /Confirmar/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM nomination_choices").get()?.n, 0);
 });

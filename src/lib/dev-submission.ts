@@ -12,7 +12,10 @@ export const devCategoryInput = z.strictObject({
   emoji: z.emoji().max(32).refine(value => Array.from(graphemes.segment(value)).length === 1).optional(),
   nomineeType: z.enum(["text", "image", "person"]),
 });
-const photo = z.string().min(16).max(5592408).base64();
+export const SOUND_STICKER_IMAGE_BYTES = 16 * 1024 * 1024;
+export const STICKER_AUDIO_BYTES = 1_000_000;
+const encoded = (bytes: number) => z.string().min(16).max(4 * Math.ceil(bytes / 3)).base64();
+const photo = encoded(4 * 1024 * 1024);
 export const devNomineeInput = z.strictObject({
   ...identity,
   categoryId: z.string().min(1).max(200),
@@ -20,7 +23,7 @@ export const devNomineeInput = z.strictObject({
   caption: z.string().trim().min(1).max(280).optional(),
   content: z.discriminatedUnion("type", [
     z.strictObject({ type: z.literal("text"), saidBy: z.string().trim().min(1).max(60) }),
-    z.strictObject({ type: z.literal("image"), base64: photo }),
+    z.strictObject({ type: z.literal("image"), base64: encoded(SOUND_STICKER_IMAGE_BYTES), audio: encoded(STICKER_AUDIO_BYTES).optional() }),
     z.strictObject({ type: z.literal("person"), base64: photo.optional() }),
   ]),
 });

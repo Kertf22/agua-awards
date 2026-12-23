@@ -1,8 +1,11 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { setPanelOwner } from "../../src/lib/whatsapp-panel.ts";
 import { createDevWriter } from "./dev-whatsapp.ts";
 import { createParticipantRegistration } from "./participant-registration.ts";
 import { createNominationMedia, downloadProfilePhoto } from "./nomination-media.ts";
 import { createPreviewContext } from "./nomination-preview.ts";
+import { createRepeatFilter } from "./command-repeats.ts";
 import { createCommandQueue } from "./command-queue.ts";
 import { classifyLunaIntent, lunaQuestion } from "./luna-intent.ts";
 import { randomUUID } from "node:crypto";
@@ -46,11 +49,23 @@ async function sendWithAck(socket: WASocket, group: string, content: Parameters<
   }
 }
 
+// Reuse the same verified testing-account checks as the periodic sync before
+// announcing success. Do not forward the listener's WhatsApp or MCP credentials.
+async function syncRegistration() {
+  await promisify(execFile)(process.execPath, [
+    "--env-file=.env.development.local", "scripts/sync-dev-participants.mjs", "--once",
+  ], {
+    cwd: new URL("../../", import.meta.url), timeout: 20_000,
+    env: { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "development" },
+  });
+}
+
 /** One opt-in test inbox on the existing connection, backed by a dedicated database. */
 export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate: string | undefined, enableLuna = false, devWrite = false) {
   const group = testGroupJid(main, candidate);
   const media = createNominationMedia(db, group);
   const capture = createGroupInbox(db, group, message => {
+    filterRepeat(message);
     saveContext(message);
     media.observe(message);
   });
@@ -62,7 +77,8 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
     if (!connected || !target) return;
     return downloadProfilePhoto(await connected.profilePictureUrl(target, "image", 5000));
   }) : undefined;
-  const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined, media.stage, writer);
+  const queue = createCommandQueue(db, group, undefined, enableLuna ? classifyLunaIntent : undefined, media.stage, writer, devWrite ? syncRegistration : undefined);
+  const filterRepeat = createRepeatFilter(db, group);
   const saved = db.prepare("SELECT quoted_message_id FROM messages WHERE group_id = ? AND whatsapp_message_id = ? AND from_me = 1");
   let active = false;
   return {
@@ -93,9 +109,10 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       console.log(registered ? "Perfil da conta sincronizado na sandbox." : "Perfil do WhatsApp incompleto. Aguardando metadados.");
       return queue.connect({
         verify: () => verifyTestGroup(socket, group),
-        async reply(key, original, text) {
-          await sendWithAck(socket, group, { text }, { key, message: { conversation: original } });
+        async reply(key, original, text, source) {
+          const sent = await sendWithAck(socket, group, { text }, (source && media.quote(source)) || { key, message: { conversation: original } });
           console.log("Grupo teste · resposta confirmada pelo servidor");
+          return sent.key.id ?? undefined;
         },
         async react(key, text) {
           await sendWithAck(socket, group, { react: { key, text } });
@@ -117,7 +134,7 @@ export function createWhatsappSandbox(db: DatabaseSync, main: string, candidate:
       try {
         await verifyTestGroup(socket, group);
         const original = await sendWithAck(socket, group, { text: "🧪 Teste: hoje eu chego cedo!" });
-        await sendWithAck(socket, group, { text: "!agua indicar Frase do ano" }, original);
+        await sendWithAck(socket, group, { text: '!agua indicar "Frase do ano"' }, original);
         return "Simulação enviada à fila do Grupo teste.";
       } finally {
         active = false;

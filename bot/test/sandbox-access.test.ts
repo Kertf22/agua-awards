@@ -24,7 +24,7 @@ function message(id: string, sender: { fromMe?: boolean; participant?: string; p
     message: { extendedTextMessage: { text, contextInfo: { stanzaId: quote, quotedMessage: { conversation: "!agua cadastro" } } } } };
 }
 
-function setup(path = ":memory:", account = owner) {
+function setup(path = ":memory:", account = owner, sync?: (db: DatabaseSync) => Promise<void>) {
   const db = new DatabaseSync(path);
   const capture = createGroupInbox(db, group, message => save(message));
   const participants = createParticipantRegistration(db, group);
@@ -36,7 +36,7 @@ function setup(path = ":memory:", account = owner) {
     submissions.push(request);
     return { status: "created", message: "Salvo" };
   }, async () => [{ id: "text", slug: "frases", name: "Frases", emoji: "🏆", nomineeType: "text" }]);
-  const queue = createCommandQueue(db, group, undefined, async () => assert.fail("sem IA"), undefined, writer);
+  const queue = createCommandQueue(db, group, undefined, async () => assert.fail("sem IA"), undefined, writer, sync && (() => sync(db)));
   async function send(...messages: ReturnType<typeof message>[]) {
     capture(messages);
     await queue.connect({ async verify() {}, async react() {}, async reply(key, _, text) { replies.set(String(key.id), text); } });
@@ -140,4 +140,29 @@ test("rejeita autoautorização, LID sem telefone, citação falsa, outros grupo
   assert.equal(submissions.length, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM sandbox_grants").get()?.n, 0);
   assert.equal(db.prepare("SELECT count(*) AS n FROM luna_requests").get()?.n, 0);
+});
+
+test("cadastro confirma a liberação antes da primeira criação e respeita revogação", async t => {
+  let calls = 0;
+  const { db, send, submissions, replies } = setup(":memory:", owner, async store => {
+    calls++;
+    const panel = readWhatsAppPanel(store)!;
+    const person = panel.participants.find(item => item.id !== panel.owner && item.registered)!;
+    assert.equal(changePanelAccess(store, { owner: panel.owner, actor: person.id, revision: 0, action: "grant" }), "saved");
+  });
+  t.after(() => db.close());
+  setPanelOwner(db, group, "+5511911111111");
+  await send(message("reg", guest, "!agua cadastro"));
+  assert.match(replies.get("reg") ?? "", /consultar e criar/);
+  await send(message("category", guest, create), message("original", other, "Frase do grupo"),
+    message("nominee", guest, '!agua indicar "Frases"', "original"));
+  assert.deepEqual(submissions.map(s => s.operation), ["create_category", "create_nominee"]);
+  const panel = readWhatsAppPanel(db)!;
+  const person = panel.participants.find(item => item.allowed)!;
+  assert.equal(changePanelAccess(db, { owner: panel.owner, actor: person.id, revision: person.revision, action: "revoke" }), "saved");
+  await send(message("again", guest, "!agua cadastro"));
+  await send(message("blocked", guest, create));
+  assert.match(replies.get("again") ?? "", /suspensos/);
+  assert.equal(calls, 1);
+  assert.equal(submissions.length, 2);
 });

@@ -31,7 +31,8 @@ export function createActorCapture(db: DatabaseSync, group: string) {
 }
 
 type Profile = { phone: string; name: string };
-type Decision = DevSubmissionResult | { status: "preview" } | { status: "access"; message: string };
+type WriteResult = DevSubmissionResult | { status: "pending"; message: string };
+type Decision = WriteResult | { status: "preview" } | { status: "access"; message: string };
 
 /** Only explicit replies to a captured registration can change access. Audit and grant commit together. */
 export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfile: () => Profile | null) {
@@ -46,7 +47,7 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
     ON m.group_id=a.group_id AND m.whatsapp_message_id=a.message_id
     WHERE r.group_id=? AND r.message_id=? AND r.registered=1 AND m.from_me=0`);
 
-  return async function run(id: string, write: (profile: Profile, text: string) => Promise<DevSubmissionResult>): Promise<Decision> {
+  return async function run(id: string, write: (profile: Profile, text: string) => Promise<WriteResult>): Promise<Decision> {
     const row = db.prepare(`SELECT c.id, c.command, m.content, m.from_me, m.quoted_message_id, m.sent_at_seconds,
       a.actor_id, p.phone, p.name, g.owner_id, g.granted_at, previous.outcome
       FROM commands c JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
@@ -72,7 +73,10 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
       if (action === "acesso") {
         audit.run(row.id, row.actor_id, null, action, allowed ? "allowed" : "preview");
         return { status: "access", message: isOwner ? "Você administra o acesso no Grupo teste."
-          : allowed ? "Você pode cadastrar categorias e indicações em DEV." : "Seu acesso permite consultas e prévias. Envie !agua cadastro para pedir autorização." };
+          : allowed ? "Você pode cadastrar e consultar categorias e indicações."
+          : db.prepare("SELECT 1 FROM sandbox_audit WHERE target_id=? AND outcome='revoked'").get(row.actor_id)
+            ? "Seus envios estão suspensos. Você pode consultar e fazer prévias. Fale com a organização."
+            : "Envie !agua cadastro para liberar automaticamente a criação de categorias e indicações." };
       }
       if (!isOwner) return deny("Só a conta conectada pode alterar permissões.");
       if (row.outcome === "granted" || row.outcome === "revoked") return { status: "replayed", message: "Permissão já processada." };

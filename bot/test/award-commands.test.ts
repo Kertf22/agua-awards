@@ -8,7 +8,7 @@ import { createGroupInbox, parseGroupJid } from "../src/group-inbox.ts";
 const group = parseGroupJid("123@g.us");
 const verify = async () => {};
 
-test("consultas isoladas e serializadas, com uma resposta por comando e ranking protegido", async () => {
+test("consultas isoladas e paralelas, com uma resposta por comando e ranking protegido", async () => {
   const db = new DatabaseSync(":memory:");
   const capture = createGroupInbox(db, group);
   const queue = createCommandQueue(db, group, command => formatAwardQuery(command, {
@@ -22,19 +22,19 @@ test("consultas isoladas e serializadas, com uma resposta por comando e ranking 
   }));
   capture(batch);
   capture(batch);
-  const events: string[] = [];
+  const events: string[][] = [[], [], []];
   await queue.connect({ verify,
-    async react(key, emoji) { events.push(`${key.id}${emoji}`); },
+    async react(key, emoji) { events[Number(key.id)].push(emoji); },
     async reply(key, original, text) {
       assert.equal(key.remoteJid, group);
       assert.equal(original, batch[Number(key.id)].message.extendedTextMessage.text);
-      events.push(text);
+      events[Number(key.id)].push(text);
     },
   });
   assert.deepEqual(events, [
-    "0🤖", "*Categorias da temporada*\n1. 🏆 Melhor frase", "0👍",
-    "1🤖", "*Indicações da temporada*\n1. Olá", "1👍",
-    "2🤖", "🏆 O ranking desta temporada ainda não foi divulgado.", "2👍",
+    ["🤖", "*Categorias da temporada*\n1. 🏆 Melhor frase\n\nUse o número ou o nome. Ex.: !agua indicar 1", "👍"],
+    ["🤖", "*Indicações da temporada*\n1. Olá", "👍"],
+    ["🤖", "🏆 O ranking desta temporada ainda não foi divulgado.", "👍"],
   ]);
   db.close();
 });
@@ -55,4 +55,30 @@ test("migra o histórico de ping sem reexecutar e não repete resposta de entreg
   assert.deepEqual(db.prepare("SELECT command,status,failure FROM commands ORDER BY id").all().map(row => [row.command, row.status, row.failure]),
     [["ping", "completed", null], ["categorias", "failed", "reply_uncertain"]]);
   db.close();
+});
+
+test("consulta indisponível devolve o comando para nova tentativa sem expor detalhes internos", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group);
+  const queue = createCommandQueue(db, group, async () => { throw new Error("private"); });
+  capture([{ key: { remoteJid: group, id: "ranking" }, message: { conversation: "!agua ranking" } }]);
+  const replies: string[] = [];
+  await queue.connect({ verify, async react() {}, async reply(_, __, text) { replies.push(text); } });
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /!agua ranking/);
+  assert.doesNotMatch(replies[0], /private/);
+  assert.equal(db.prepare("SELECT failure FROM commands").get()?.failure, "query");
+});
+
+test("!agua site responde só com a URL pública, sem MCP nem Luna", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group);
+  const queue = createCommandQueue(db, group, async () => assert.fail("sem MCP"), async () => assert.fail("sem Luna"));
+  capture([{ key: { remoteJid: group, id: "site" }, message: { conversation: " !Agua SITE " } }]);
+  const replies: string[] = [];
+  await queue.connect({ verify, async react() {}, async reply(_, __, text) { replies.push(text); } });
+  assert.deepEqual(replies, ["https://agua-awards.vercel.app"]);
+  assert.equal(db.prepare("SELECT status FROM commands WHERE command='site'").get()?.status, "completed");
 });

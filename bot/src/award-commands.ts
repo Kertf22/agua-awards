@@ -4,6 +4,7 @@ import { connectAwardsMcp } from "./awards-mcp.ts";
 export function parseAwardCommand(text: unknown) {
   if (typeof text !== "string") return null;
   switch (text.trim().toLowerCase()) {
+    case "!agua site": return "site";
     case "!agua ping": return "ping";
     case "!agua categorias": return "categorias";
     case "!agua indicações":
@@ -13,7 +14,7 @@ export function parseAwardCommand(text: unknown) {
   }
 }
 
-type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping">;
+type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping" | "site">;
 type AwardsClient = Awaited<ReturnType<typeof connectAwardsMcp>>;
 
 function formatList(title: string, rows: string[]) {
@@ -35,7 +36,8 @@ export async function formatAwardQuery(command: AwardQuery, client: Pick<AwardsC
   switch (command) {
     case "categorias": {
       const rows = await client.listCategories();
-      return formatList("*Categorias da temporada*", rows.map(row => `${row.emoji} ${row.name}`));
+      const list = formatList("*Categorias da temporada*", rows.map(row => `${row.emoji} ${row.name}`));
+      return rows.length ? `${list}\n\nUse o número ou o nome. Ex.: !agua indicar 1` : list;
     }
     case "indicacoes": {
       const rows = await client.listNominees();

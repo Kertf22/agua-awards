@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { slugify, uniqueSlug } from "./db";
 import { isDevDatabase } from "./dev-database";
-import type { DevSubmission, DevSubmissionResult } from "./dev-submission";
-import { nominationImageType } from "./nomination-image";
+import { SOUND_STICKER_IMAGE_BYTES, STICKER_AUDIO_BYTES, type DevSubmission, type DevSubmissionResult } from "./dev-submission";
+import { nominationImageType, stickerAudioType } from "./nomination-image";
 import { cleanCategoryName, participationError } from "./participation";
 import { MAX_NOMINEE_IMAGE_UPLOAD_BYTES } from "./types";
 
@@ -46,10 +46,17 @@ async function insertSubmission(client: PoolClient, submission: DevSubmission): 
       WHERE id=$1 AND season_id=$2 AND nominee_type=$3 FOR SHARE`, [categoryId, seasonId, content.type]);
     if (!category.rowCount) return reject("Categoria indisponível ou tipo incompatível. Confira !agua categorias.");
     const bytes = content.type !== "text" && content.base64 ? Buffer.from(content.base64, "base64") : null;
-    const mime = bytes && nominationImageType(bytes, MAX_NOMINEE_IMAGE_UPLOAD_BYTES);
+    const audio = content.type === "image" && content.audio ? Buffer.from(content.audio, "base64") : null;
+    const mime = bytes && nominationImageType(bytes, audio ? SOUND_STICKER_IMAGE_BYTES : MAX_NOMINEE_IMAGE_UPLOAD_BYTES);
+    const audioMime = audio && stickerAudioType(audio);
+    if (audio && (audio.length > STICKER_AUDIO_BYTES || !audioMime || mime !== "image/webp")) {
+      return reject("Envie uma figurinha WebP de até 16 MB com áudio Ogg Opus ou M4A de até 1 MB.");
+    }
     if (bytes && !mime) return reject("Envie JPEG, PNG ou WebP de até 4 MB.");
     const normalized = title.normalize("NFC").toLowerCase().replace(/\s+/gu, " ");
-    const hash = createHash("sha256").update(content.type === "image" && bytes ? bytes : normalized).digest("hex");
+    const digest = createHash("sha256").update(content.type === "image" && bytes ? bytes : normalized);
+    if (audio) digest.update(audio);
+    const hash = digest.digest("hex");
     if (content.type !== "image") {
       const existing = await client.query(`SELECT 1 FROM nominees WHERE category_id=$1
         AND lower(regexp_replace(normalize(trim(title), NFC), '\\s+', ' ', 'g'))=$2 LIMIT 1`, [categoryId, normalized]);
@@ -57,8 +64,8 @@ async function insertSubmission(client: PoolClient, submission: DevSubmission): 
     }
     await client.query(`INSERT INTO nominees(id, category_id, title, author, said_by, image_url, kind, created_by, dev_content_hash, caption)
       VALUES ($1,$2,$3,$4,$5,$6,'image',$7,$8,$9)`, [entryId, categoryId, title, name,
-      content.type === "text" ? content.saidBy : null, bytes ? `/api/dev-media/${entryId}` : "", userId, hash, caption ?? null]);
-    if (bytes) await client.query("INSERT INTO dev_whatsapp_media(nominee_id,mime,body) VALUES ($1,$2,$3)", [entryId, mime, bytes]);
+      content.type === "text" ? content.saidBy : null, bytes ? `/api/dev-media/${entryId}${audio ? "?sound=1" : ""}` : "", userId, hash, caption ?? null]);
+    if (bytes) await client.query("INSERT INTO dev_whatsapp_media(nominee_id,mime,body,audio_mime,audio) VALUES ($1,$2,$3,$4,$5)", [entryId, mime, bytes, audioMime, audio]);
     message = `Indicação cadastrada em ${category.rows[0].name}.`;
   }
   await client.query(`INSERT INTO dev_whatsapp_receipts(request_id, participant_id, operation, entry_id)

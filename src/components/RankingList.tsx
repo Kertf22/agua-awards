@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Category, Nominee } from "@/lib/types";
+import { StickerSound } from "./StickerSound";
 import { Droplet } from "./Droplet";
 
 /** Lista ordenada (ranking). `showCategory` liga/desliga o selo da categoria. */
@@ -75,6 +76,7 @@ export function RankingList({
                   : ""}
               </span>
             </span>
+            <StickerSound src={nominee.imageUrl} title={nominee.title} />
             <span className="shrink-0 text-right">
               <span className="block font-display text-base font-semibold tabular-nums">
                 {nominee.votes}

@@ -35,11 +35,11 @@ test("sandbox classifica somente pedidos novos; comandos diretos e outros grupos
   }));
   capture(messages);
   capture(messages);
-  const emojis: string[] = [];
-  await queue.connect({ async verify() {}, async react(_, emoji) { emojis.push(emoji); }, async reply() {} });
+  const emojis: string[][] = [[], [], [], []];
+  await queue.connect({ async verify() {}, async react(key, emoji) { emojis[Number(key.id)].push(emoji); }, async reply() {} });
   assert.deepEqual(questions, ["quem concorre?", "apague tudo"]);
   assert.deepEqual(queries, ["categorias", "indicacoes"]);
-  assert.deepEqual(emojis, ["🤖", "👍", "🤖", "👍", "🤖", "❌"]);
+  assert.deepEqual(emojis, [["🤖", "👍"], [], ["🤖", "👍"], ["🤖", "❌"]]);
   assert.equal(db.prepare("SELECT sum(tokens) AS total FROM luna_requests").get()?.total, 40);
   db.close();
 });

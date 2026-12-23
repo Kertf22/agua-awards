@@ -1,3 +1,5 @@
+import type { StageMedia } from "./nomination-media.ts";
+import { initializeConfirmations } from "./nomination-confirmation.ts";
 import { isAccessRequest } from "./sandbox-access.ts";
 import { isCategoryRequest, type createDevWriter } from "./dev-whatsapp.ts";
 import { isParticipantRegistration } from "./participant-registration.ts";
@@ -10,7 +12,7 @@ import { parseAwardCommand, queryAwards } from "./award-commands.ts";
 type CommandTransport = {
   verify: () => Promise<void>;
   react: (key: WAMessageKey, emoji: "🤖" | "👍" | "❌") => Promise<void>;
-  reply: (key: WAMessageKey, original: string, text: string) => Promise<void>;
+  reply: (key: WAMessageKey, original: string, text: string, source?: string) => Promise<void | string>;
 };
 
 function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean, devWrite: boolean) {
@@ -61,6 +63,7 @@ function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean
     db.prepare(`UPDATE commands SET status='failed', failure='reply_uncertain', finished_at=unixepoch()
       WHERE group_id=? AND status='processing' AND reply_started_at IS NOT NULL`).run(group);
     db.prepare("UPDATE commands SET status='pending' WHERE group_id=? AND status='processing'").run(group);
+    initializeConfirmations(db);
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");
@@ -68,12 +71,20 @@ function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean
   }
 }
 
-/** One serial worker per sandbox. Never automatically resend a possibly delivered reply. */
+const MAX_CONCURRENT_COMMANDS = 3;
+
+/** Share one connection. Never automatically resend a possibly delivered reply. */
 export function createCommandQueue(
   db: DatabaseSync, group: string, query = queryAwards, classify?: typeof classifyLunaIntent,
-  stageMedia?: (id: string) => Promise<boolean>, devWriter?: ReturnType<typeof createDevWriter>,
+  stageMedia?: StageMedia, devWriter?: ReturnType<typeof createDevWriter>, syncRegistration?: () => Promise<void>,
 ) {
   initializeCommands(db, group, Boolean(classify), Boolean(devWriter));
+  const access = () => db.prepare(`SELECT
+      (s.owner_id=a.actor_id OR g.grant_id IS NOT NULL) AS allowed,
+      EXISTS(SELECT 1 FROM sandbox_audit h WHERE h.target_id=a.actor_id AND h.outcome IN ('granted','revoked')) AS decided
+    FROM sandbox_command_actors a JOIN sandbox_panel s ON s.slot=1
+    LEFT JOIN sandbox_grants g ON g.actor_id=a.actor_id AND g.owner_id=s.owner_id
+    WHERE a.group_id=? AND a.message_id=?`);
   const recent = db.prepare("SELECT count(*) AS n FROM luna_requests WHERE started_at > unixepoch()-60");
   const reserve = db.prepare("INSERT INTO luna_requests(command_id) VALUES (?)");
   const record = db.prepare("UPDATE luna_requests SET elapsed_ms=?, tokens=?, intent=? WHERE command_id=?");
@@ -115,17 +126,22 @@ export function createCommandQueue(
   const markReply = db.prepare("UPDATE commands SET reply_started_at=unixepoch() WHERE id=?");
   const retry = db.prepare("UPDATE commands SET status='pending' WHERE id=?");
   let transport: CommandTransport | undefined;
-  let running = false;
+  let active = 0;
+  let exclusive = false;
 
-  async function drain() {
-    if (running) return;
-    running = true;
-    try {
-      while (transport) {
-        const channel = transport;
-        const job = next.get(group);
-        if (!job) break;
-        if (!claim.run(job.id).changes) continue;
+  async function worker() {
+    while (transport && !exclusive && active < MAX_CONCURRENT_COMMANDS) {
+      const channel = transport;
+      const job = next.get(group);
+      if (!job) return;
+      // Access changes and category creation affect the meaning of subsequent commands.
+      const barrier = job.command === "dev_access" ||
+        (job.command === "dev_write" && isCategoryRequest(job.content));
+      if (barrier && active) return;
+      if (!claim.run(job.id).changes) continue;
+      active++;
+      exclusive = barrier;
+      try {
         const key = {
           remoteJid: group, id: String(job.message_id), fromMe: Boolean(job.from_me),
           participant: typeof job.sender_id === "string" ? job.sender_id : undefined,
@@ -135,19 +151,27 @@ export function createCommandQueue(
         let failure: string | null = null;
         try {
           await channel.verify();
+          if (channel !== transport) {
+            retry.run(job.id);
+            continue;
+          }
           stage = "reaction";
           await channel.react(key, "🤖");
+          if (channel !== transport) {
+            retry.run(job.id);
+            continue;
+          }
           stage = "classification";
-          const command = job.command === "dev_write" || job.command === "dev_access" ||
+          const command = job.command === "preview" || job.command === "dev_write" || job.command === "dev_access" ||
             job.command === "access_help" || job.command === "category_help"
-            ? job.command : await resolveIntent(Number(job.id), String(job.content));
+            ? job.command : await resolveIntent(Number(job.id), String(job.content)).catch(() => "classification_failed" as const);
           stage = "reaction";
           if (command !== "ping") {
             stage = "query";
             let response: string;
             const previewReply = async () => {
               const preview = await previewNomination(db, group, key.id, undefined, stageMedia);
-              if (!preview.valid) failure = "incomplete_preview";
+              if (!preview.valid && !("pending" in preview && preview.pending)) failure = "incomplete_preview";
               return preview.text;
             };
             if ((command === "dev_write" || command === "dev_access") && devWriter) {
@@ -159,23 +183,55 @@ export function createCommandQueue(
               } catch {
                 failure = "dev_uncertain";
                 response = command === "dev_access" ? "🧪 DEV · Não consegui confirmar a permissão. Consulte !agua acesso."
-                  : "🧪 DEV · Não consegui confirmar o cadastro. Confira a lista antes de tentar de novo.";
+                  : `🧪 DEV · Não consegui confirmar se o cadastro foi salvo. Confira ${isCategoryRequest(job.content) ? "!agua categorias" : "!agua indicacoes"} antes de repetir.`;
               }
             } else if (command === "category_help" || command === "dev_write" || command === "dev_access" || command === "access_help") {
               response = "Cadastros e permissões exigem uma nova mensagem com o modo DEV ativo.";
               failure = "dev_disabled";
+            } else if (command === "site") {
+              response = "https://agua-awards.vercel.app";
             } else if (command === "register") {
               const result = db.prepare("SELECT registered FROM registration_results WHERE group_id=? AND message_id=?").get(group, key.id);
               response = result?.registered ? "Seu perfil já foi identificado automaticamente pelo WhatsApp."
                 : "O WhatsApp ainda não forneceu todos os dados do seu perfil. Não envie seu número no grupo.";
               if (!result?.registered) failure = "incomplete_registration";
+              else if (devWriter && syncRegistration) {
+                const status = access();
+                let participant = status.get(group, key.id);
+                if (participant && !participant.allowed && !participant.decided) {
+                  try {
+                    await syncRegistration();
+                  } catch {
+                    failure = "registration_sync";
+                  }
+                  participant = status.get(group, key.id);
+                }
+                if (participant?.allowed) {
+                  failure = null;
+                  response = "Cadastro confirmado! Você já pode consultar e criar categorias e indicações. Use !agua site para acessar o app.";
+                } else if (participant?.decided) {
+                  response = "Cadastro identificado. Seus envios pelo bot estão suspensos. Fale com a organização.";
+                } else {
+                  response = failure ? "Seu cadastro está em sincronização. Confira !agua acesso em alguns segundos."
+                    : "Cadastro identificado. A organização precisa conferir o vínculo da sua conta antes de liberar envios.";
+                  failure ??= "registration_unlinked";
+                }
+              }
             } else if (command === "preview") {
               response = await previewReply();
+            } else if (command === "classification_failed") {
+              failure = "classification";
+              response = "Não consegui interpretar a pergunta agora. Tente !agua site, !agua categorias, !agua indicacoes ou !agua ranking.";
             } else if (command === "desconhecido") {
               failure = "unknown_intent";
-              response = "Ainda não entendi esse pedido. Posso consultar categorias, indicações ou ranking.";
+              response = "Não reconheci o pedido. Use !agua site, !agua categorias, !agua indicacoes ou !agua ranking.";
             } else {
-              response = await query(command);
+              try {
+                response = await query(command);
+              } catch {
+                failure = "query";
+                response = `A consulta falhou. Tente novamente em alguns segundos com !agua ${command}.`;
+              }
             }
             if (channel !== transport) {
               retry.run(job.id);
@@ -184,7 +240,9 @@ export function createCommandQueue(
             stage = "reply_uncertain";
             markReply.run(job.id);
             replyStarted = true;
-            await channel.reply(key, String(job.content), response);
+            const proposal = db.prepare("SELECT source FROM nomination_choices WHERE group_id=? AND original=?").get(group, key.id);
+            const prompt = await channel.reply(key, String(job.content), response, typeof proposal?.source === "string" ? proposal.source : undefined);
+            if (proposal) db.prepare("UPDATE nomination_choices SET opened=unixepoch(),prompt=? WHERE group_id=? AND original=?").run(prompt || null, group, key.id);
             stage = "final_reaction";
           }
           await channel.react(key, failure ? "❌" : "👍");
@@ -197,10 +255,18 @@ export function createCommandQueue(
         }
         if (channel !== transport && !replyStarted) retry.run(job.id);
         else finish.run(failure ? "failed" : "completed", failure, job.id);
+      } finally {
+        active--;
+        exclusive = false;
       }
-    } finally {
-      running = false;
+      // A barrier can leave just this worker running. Refill the other slots.
+      if (barrier) return drain();
     }
+  }
+
+  async function drain(): Promise<void> {
+    const slots = MAX_CONCURRENT_COMMANDS - active;
+    await Promise.all(Array.from({ length: slots }, () => worker()));
   }
 
   return {

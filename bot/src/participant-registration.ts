@@ -1,3 +1,4 @@
+import { isAnswer } from "./nomination-confirmation.ts";
 import { createActorCapture } from "./sandbox-access.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { jidDecode, type Contact, type WAMessage } from "baileys";
@@ -62,7 +63,8 @@ export function createParticipantRegistration(db: DatabaseSync, group: string) {
       if (remoteJid !== group || !id) return null;
       const me = fromMe ? getAccount() : undefined;
       const name = profileName(me?.name) ?? profileName(message.pushName);
-      if (!text || !/^!agua\s+\S/iu.test(text.trim())) return name;
+      if (!text || (!/^!agua\s+\S/iu.test(text.trim()) &&
+        (!isAnswer(text) || !db.prepare("SELECT 1 FROM commands WHERE group_id=? AND message_id=?").get(group, id)))) return name;
       const phone = fromMe ? whatsappPhone(me?.id) ?? whatsappPhone(me?.phoneNumber)
         : whatsappPhone(participant) ?? whatsappPhone(participantAlt) ?? whatsappPhone(message.participant);
       const saved = sync(phone, name);

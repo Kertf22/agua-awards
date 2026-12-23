@@ -92,6 +92,7 @@ try {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     }));
     const json = await response.json();
+    assert.equal(response.status, 200, json.error?.message);
     return json.result.structuredContent.status;
   }
   const people = { ...identity, categoryName: 'Prêmio Chico Bento', nomineeType: 'person', emoji: '⭐', requestId: 'a'.repeat(64) };
@@ -110,6 +111,28 @@ try {
   await reader.cancel();
   assert.equal((await pending).done, true);
   console.log('OK: MCP → pessoa com foto e legenda, um SSE por criação, nenhum em repetição ou rejeição.');
+  assert.equal(await call('create_category', { ...images.input, requestId: 'd'.repeat(64) }), 'created');
+  const webp = Buffer.concat([Buffer.from('RIFF____WEBP'), Buffer.alloc(4 * 1024 * 1024)]);
+  const audio = Buffer.from('OggS____OpusHead');
+  const sound = { ...image.input, categoryId: await catId('image'), requestId: 'e'.repeat(64),
+    content: { type: 'image', base64: webp.toString('base64'), audio: audio.toString('base64') } };
+  assert.equal(await call('create_nominee', { ...sound, content: { ...sound.content, audio: undefined } }), 'rejected');
+  assert.equal(await call('create_nominee', sound), 'created');
+  const stored = (await pool.query('SELECT image_url,body,audio,audio_mime FROM nominees JOIN dev_whatsapp_media ON nominee_id=id WHERE audio IS NOT NULL')).rows[0];
+  assert.ok(stored.image_url.endsWith('?sound=1') && stored.body.equals(webp) && stored.audio.equals(audio));
+  assert.equal(stored.audio_mime, 'audio/ogg');
+  mock.module('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'original' }) }) }));
+  const { GET: media } = await import('../src/app/api/dev-media/[id]/route.ts');
+  const url = new URL(stored.image_url, 'http://localhost');
+  const params = Promise.resolve({ id: url.pathname.split('/').pop() });
+  const picture = await media(new Request(url), { params });
+  assert.equal(picture.headers.get('Content-Type'), 'image/webp');
+  assert.ok(Buffer.from(await picture.arrayBuffer()).equals(webp));
+  url.searchParams.set('audio', '1');
+  const track = await media(new Request(url), { params });
+  assert.equal(track.headers.get('Content-Type'), 'audio/ogg');
+  assert.ok(Buffer.from(await track.arrayBuffer()).equals(audio));
+  console.log('OK: MCP → figurinha acima de 4 MB com áudio preservado.');
   mkdirSync(join(dir, 'bot/data'), { recursive: true });
   const sandbox = new Database(join(dir, 'bot/data/test-messages.sqlite'));
   sandbox.exec(`
