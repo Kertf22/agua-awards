@@ -1,7 +1,9 @@
 // bun scripts/test-dev-whatsapp.mjs — no configured connection, credentials or WhatsApp session.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import pg from 'pg';
@@ -69,6 +71,30 @@ try {
   await pool.query(`DELETE FROM categories WHERE nominee_type='image'`);
   assert.equal((await pool.query('SELECT * FROM dev_whatsapp_media')).rowCount, 0);
   assert.equal((await send(image)).status, 'replayed');
+  mkdirSync(join(dir, 'bot/data'), { recursive: true });
+  const sandbox = new Database(join(dir, 'bot/data/test-messages.sqlite'));
+  sandbox.exec(`
+    CREATE TABLE sandbox_panel AS SELECT 1 slot, 'owner' owner_id;
+    CREATE TABLE sandbox_participants(group_id,actor_id,name,phone);
+    INSERT INTO sandbox_participants VALUES ('g','owner','Titular','+551182222222'),
+      ('g','new','Novo','+551183333333'),('g','web','Outro nome','+5511911111111'),
+      ('g','legacy','Variante','+5511983333333'),('g','failed','Falha','+551184444444');
+    CREATE TABLE sandbox_grants(actor_id,owner_id,grant_id);
+    CREATE TABLE sandbox_audit(command_id,updated_at,operation,outcome,target_id,actor_id);
+    CREATE TABLE sandbox_command_actors AS SELECT group_id,actor_id,actor_id message_id FROM sandbox_participants WHERE actor_id!='owner';
+    CREATE TABLE registration_results AS SELECT group_id,message_id,actor_id!='failed' registered FROM sandbox_command_actors;
+  `);
+  sandbox.close();
+  const syncScript = fileURLToPath(new URL('./sync-dev-participants.mjs', import.meta.url));
+  const databaseUrl = `postgres://tester@localhost/testing?host=${encodeURIComponent(dir)}&port=5432`;
+  for (let i = 0; i < 2; i++) execFileSync('node', [syncScript, '--once'], {
+    cwd: dir, env: { PATH: process.env.PATH, DATABASE_URL: databaseUrl, NODE_ENV: 'development' },
+  });
+  assert.equal(await createDevPhoneSession(pool, '+55 11 98333-3333', 'registered'), '');
+  assert.equal((await pool.query('SELECT count(*)::int n FROM users')).rows[0].n, 4);
+  assert.equal((await pool.query(`SELECT name FROM users WHERE id='web'`)).rows[0].name, 'Teste');
+  assert.equal((await pool.query(`SELECT people::text FROM dev_participant_snapshot`)).rows[0].people.includes('+5511'), false);
+  console.log('OK: cadastro explícito, login antes de publicar, repetição, privacidade e conflitos.');
   Object.assign(process.env, { NODE_ENV: 'production', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'dev', DEV_PREVIEW_ENABLED: '1' });
   assert.equal(await createDevPhoneSession(pool, identity.phone, 'preview'), '');
   assert.equal((await send(category)).status, 'rejected');

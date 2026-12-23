@@ -77,7 +77,7 @@ Com `npm run sandbox:dev`, use **somente no Grupo teste**:
 
 1. O participante envia `!agua cadastro` do próprio WhatsApp. Não digite nome ou telefone. Aguarde a confirmação de identificação.
 2. A conta conectada responde **à mensagem do participante**, não à resposta do bot, com `!agua autorizar`. Para remover o acesso, responda à mesma mensagem com `!agua revogar`. Também vale uma nova mensagem de cadastro do mesmo participante.
-3. Qualquer participante pode enviar `!agua acesso` para ver seu nível. Consultas e prévias continuam disponíveis sem autorização de escrita. A permissão vale para novos pedidos e não concede administração. Só permita pessoas de confiança: o participante poderá publicar em DEV e entrar no site com o telefone cadastrado após o primeiro envio aceito.
+3. Qualquer participante pode enviar `!agua acesso` para ver seu nível. Consultas e prévias continuam disponíveis sem autorização de escrita. A permissão vale para novos pedidos e não concede administração. Só permita pessoas de confiança: a autorização libera publicações pelo bot em DEV. Revogá-la não remove o login do site.
 
 O bot usa o remetente da mensagem citada no grupo, não o texto incorporado à citação, o nome ou dígitos de um LID. A permissão persiste no SQLite, associada à conta conectada e ao grupo. Revogar impede novos envios pelo bot; não desfaz gravações, sessões web ou operações já em andamento.
 
@@ -95,7 +95,7 @@ Para diagnosticar uma tentativa ao vivo, compare os eventos `Grupo teste · paco
 
 ## Cadastro e mídias no Grupo teste (modo de prévia, sem escrita DEV)
 
-- Não é necessário se cadastrar no chat. Após validar o Grupo teste, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. O antigo `!agua cadastro` apenas informa o estado; o texto enviado não define o nome. O registro não cria nem associa uma conta do site.
+- Não é necessário se cadastrar no chat. Após validar o Grupo teste, a sandbox sincroniza o nome e número da conta conectada. Para outros participantes, usa o nome do perfil (`pushName`) e o telefone do remetente do primeiro `!agua`, atualizando o nome nos usos seguintes. O telefone é o identificador privado do WhatsApp, sem inventar dígitos nem converter LIDs. Se faltarem dados, o bot continua funcionando e tenta novamente no próximo comando. `!agua cadastro` registra a identificação do remetente; o texto enviado não define o nome. Com `scripts/sync-dev-participants.mjs` ativo, o cadastro bem-sucedido cria a conta de login em `testing` sem exigir uma publicação.
 - Para imagem ou figurinha, responda a ela com `!agua indica na categoria Piores figurinhas`. Uma foto também pode levar o comando na própria legenda. Apenas indicações explícitas em categoria de imagem baixam o arquivo (WebP, JPEG ou PNG, até 4 MB). Use uma das últimas 100 mídias disponíveis desde a conexão e reenvie se necessário. Mídias de visualização única não são baixadas.
 - Arquivos de prévia ficam apenas no SQLite local. A limpeza de anexos com 24 h ou mais ocorre ao iniciar a sandbox ou preparar outro anexo. Nenhuma mídia vai para a IA, UploadThing ou banco da premiação por esse fluxo. Não compartilhe `data/` nem os backups: incluem contatos, mensagens e arquivos privados.
 

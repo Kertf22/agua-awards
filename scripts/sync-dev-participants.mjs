@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
@@ -13,6 +14,25 @@ const pool = new pg.Pool({ connectionString, max: 1, connectionTimeoutMillis: 80
 pool.on('error', () => console.error('Participantes DEV: conexão encerrada.'));
 const db = new DatabaseSync('bot/data/test-messages.sqlite', { readOnly: true });
 const once = process.argv.includes('--once');
+// Only a successful registration in the validated group qualifies, not an ordinary !agua command.
+async function createRegisteredAccounts(client, participants) {
+  const lookup = db.prepare('SELECT phone FROM sandbox_participants WHERE actor_id=?');
+  for (const person of participants) {
+    if (!person.registered) continue;
+    const phone = lookup.get(person.id)?.phone;
+    if (typeof phone !== 'string' || !/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error('Telefone inválido.');
+    const legacy = /^(\+55[1-9]\d)([6-9]\d{7})$/.exec(phone);
+    const modern = /^(\+55[1-9]\d)9([6-9]\d{7})$/.exec(phone);
+    const alternate = legacy ? legacy[1] + '9' + legacy[2] : modern ? modern[1] + modern[2] : null;
+    // Never claim a web account or shadow the login's Brazilian ninth-digit fallback.
+    await client.query(`INSERT INTO users(id,phone,name,name_key)
+      SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM users WHERE phone IN ($2,$5))
+      ON CONFLICT (phone) DO NOTHING`, [
+      `wa-dev:${randomUUID()}`, phone, person.name, person.name.toLocaleLowerCase('pt-BR'), alternate,
+    ]);
+  }
+}
+
 let previous;
 let lastSync = 0;
 async function sync() {
@@ -23,17 +43,19 @@ async function sync() {
     status: person.id === panel.owner ? 'Titular' : person.allowed ? 'Envios liberados' : person.registered ? 'Só prévias' : 'Sem cadastro',
   })));
   const payload = JSON.stringify(people);
-  if (previous === payload && Date.now() - lastSync < 120000) return;
+  const state = JSON.stringify(panel.participants);
+  if (previous === state && Date.now() - lastSync < 120000) return;
   const client = await pool.connect();
   try {
     const result = await client.query('SELECT current_database() AS db');
     if (result.rows[0]?.db !== 'testing') throw new Error('Banco incorreto.');
+    await createRegisteredAccounts(client, panel.participants);
     if (!previous) await client.query(`CREATE TABLE IF NOT EXISTS dev_participant_snapshot (
       singleton boolean PRIMARY KEY CHECK (singleton), people jsonb NOT NULL, synced_at timestamptz NOT NULL)`);
     await client.query(`INSERT INTO dev_participant_snapshot VALUES (true, $1::jsonb, now())
       ON CONFLICT (singleton) DO UPDATE SET people=excluded.people, synced_at=excluded.synced_at`, [payload]);
-    if (previous !== payload) console.log('Participantes DEV sincronizados:', people.length);
-    previous = payload;
+    if (previous !== state) console.log('Participantes DEV sincronizados:', people.length);
+    previous = state;
     lastSync = Date.now();
   } finally {
     client.release();

@@ -5,13 +5,13 @@
 - **Categoria**: nome de exibição e chave `clean_name` gerada pelo PostgreSQL. A chave conserva letras latinas básicas e números após decomposição de acentos, em minúsculas e sem espaços ou pontuação. `Fráse do Ano!` e `frase-do-ano` têm a mesma chave `frasedoano`. É única por temporada e não pode ser vazia. O slug continua sendo o endereço da página.
 - **Criador** (`created_by`): participante responsável por criar uma categoria ou enviar uma indicação. Não confundir com a pessoa indicada, o autor de uma frase ou quem enviou a mídia original. Até 3 categorias por criador por temporada e 3 indicações por criador em cada categoria. Contam registros existentes, inclusive do painel administrativo. Uma exclusão libera a vaga; registros históricos sem autoria não são atribuídos por suposição.
 - **Indicação**: texto em categoria textual ou arquivo em categoria de imagem. Uma figurinha WebP é uma imagem. As cotas não são limites de votos.
-- **Prévia**: simulação no Meu only. Não publica a indicação, não cria usuário no site e não consome cotas reais. O cadastro local não deve ser vinculado automaticamente ao PostgreSQL sem uma etapa de verificação.
+- **Prévia**: simulação no Meu only. Não publica a indicação, não cria usuário no site e não consome cotas reais. Somente um comando de cadastro identificado com sucesso no grupo validado habilita a criação automática da conta pela sincronização DEV.
 
 ## Limites do ambiente DEV
 
 No banco `testing`, o login por telefone recupera um participante existente. O prefixo `+55 79` é editável. O número exato tem prioridade sobre a variante legada de uma conta do WhatsApp. Esse atalho não verifica posse: não exponha o ambiente de desenvolvimento publicamente.
 
-Com `npm run sandbox:dev`, somente novos pedidos da conta conectada e de participantes autorizados no **Meu only** gravam via MCP. O titular pode autorizar ou revogar respondendo a um cadastro identificado. Um administrador autenticado também pode gerenciar essas permissões pelo painel local de DEV, sem alterar a titularidade ou os números. O bot confere a autorização na captura e na execução. Permissões e auditoria ficam no SQLite da sandbox. O perfil é criado junto com a primeira submissão aceita. Uma conta web com o mesmo telefone não é assumida pelo bot. Uma nova entrega do mesmo comando não recria um registro excluído. O grupo principal só tem captura.
+Com `npm run sandbox:dev`, somente novos pedidos da conta conectada e de participantes autorizados no **Meu only** gravam via MCP. O titular pode autorizar ou revogar respondendo a um cadastro identificado. Um administrador autenticado também pode gerenciar essas permissões pelo painel local de DEV, sem alterar a titularidade ou os números. O bot confere a autorização na captura e na execução. Permissões e auditoria ficam no SQLite da sandbox. O perfil é criado pela sincronização DEV após `!agua cadastro` ou na primeira submissão aceita, o que ocorrer antes. Uma conta web com o mesmo telefone não é assumida pelo bot. Uma nova entrega do mesmo comando não recria um registro excluído. O grupo principal só tem captura.
 
 ## Validação
 

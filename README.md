@@ -39,7 +39,7 @@ O bot e o servidor MCP continuam locais (`bun run dev` na raiz e
 `npm run sandbox:dev` em `bot/`). O Preview lê os cadastros e mídias pelo
 mesmo Postgres. O painel SQLite e os tokens MCP ficam na máquina do bot.
 
-Para mostrar os perfis do WhatsApp na aba **Participantes** do Preview, rode na raiz com Node 23.11+: `node --env-file=.env.development.local scripts/sync-dev-participants.mjs`. Use `--once` para uma única atualização. A sincronização verifica mudanças a cada 15 s e grava apenas nome, quatro dígitos finais e estado da permissão em `testing`. O Preview exige login administrativo e não altera permissões. A lista não representa contas do site: um perfil pode aparecer antes do primeiro envio aceito.
+Para mostrar os perfis do WhatsApp na aba **Participantes** do Preview, rode na raiz com Node 23.11+: `node --env-file=.env.development.local scripts/sync-dev-participants.mjs`. Use `--once` para uma única atualização. A cada 15 s, o processo verifica o grupo validado. Após `!agua cadastro` bem-sucedido, cria em `testing.users` uma conta com nome e telefone para login, sem exigir publicação nem liberar envios pelo bot. Não substitui contas existentes nem cria outra com a variante brasileira do nono dígito. O painel administrativo continua recebendo apenas nome, quatro dígitos finais e estado da permissão. Mantenha o processo ativo e o DEV privado.
 
 ## Administração
 
