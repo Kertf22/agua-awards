@@ -183,5 +183,6 @@ export function spokenTexts(slide: WrappedSlide) {
 
 /** Clips to generate ahead of playback; nominee lists also need word timing. */
 export function spokenClips(slides: WrappedSlide[]) {
-  return slides.flatMap((slide) => spokenTexts(slide).map((text) => ({ text, timed: slide.kind === "nominees" })));
+  // The opening MP4 has its own audio. Only request the scripted fallback on video failure.
+  return slides.filter(slide => slide.kind !== "intro").flatMap((slide) => spokenTexts(slide).map((text) => ({ text, timed: slide.kind === "nominees" })));
 }
