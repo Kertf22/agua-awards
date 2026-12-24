@@ -18,11 +18,12 @@ const ROLL_MS = 2800;
 const caption = (text: string) => text.replace(/\[[^\]]*\]\s*/g, "");
 
 /** Breathing room after the narrator finishes, so slides don't cut off abruptly. */
-const TAIL_MS: Record<WrappedSlide["kind"], number> = { intro: 900, category: 2200, nominees: 1200, winner: 3000, outro: 2500 };
+const TAIL_MS: Record<WrappedSlide["kind"], number> = { intro: 900, video: 0, category: 2200, nominees: 1200, winner: 3000, outro: 2500 };
 
 /** Fallback timing while a slide has no narration audio. */
 function duration(slide: WrappedSlide) {
   switch (slide.kind) {
+    case "video": return 0;
     case "intro": return 14000;
     case "category": return 4500;
     case "nominees": return Math.min(4000 + slide.nominees.length * 1100, 15000);
@@ -33,6 +34,7 @@ function duration(slide: WrappedSlide) {
 
 const THEMES: Record<WrappedSlide["kind"], string> = {
   intro: styles.themeMelon,
+  video: styles.themeMelon,
   category: styles.themeRind,
   nominees: styles.themeCream,
   winner: styles.themeGold,
@@ -60,8 +62,9 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   const musicRef = useRef<Music>(null);
   const slide = slides[index];
   const finished = index === slides.length - 1;
-  const opening = slide.kind === "intro" && !failed.has("opening-video");
-  const voiced = !opening && Boolean(slide.audioUrl) && !failed.has(slide.id);
+  const videoUrl = slide.kind === "video" || (slide.kind === "intro" && !failed.has(slide.videoUrl))
+    ? slide.videoUrl : undefined;
+  const voiced = !videoUrl && Boolean(slide.audioUrl) && !failed.has(slide.id);
   const revealId = `${slide.id}-revelacao`;
   const reveal = slide.kind === "winner" && slide.winners.length > 0 ? slide : null;
   const revealVoiced = voiced && Boolean(reveal?.revealAudioUrl) && !failed.has(revealId);
@@ -87,7 +90,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   const gridAt = slide.kind === "nominees" && slide.nominees.some((n) => n.imageUrl)
     ? Math.max(...tileDelays) + SPOT_LAST_MS
     : undefined;
-  const baseMs = opening || waiting
+  const baseMs = videoUrl || waiting
     ? undefined
     : reveal
       ? revealMs + (revealVoiced ? revealAudioMs ?? 0 : 0) + TAIL_MS.winner
@@ -97,7 +100,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   // Each category has its own track from its title card to the reveal, where a fanfare takes over.
   const round = Math.max(slides.slice(0, index + 1).filter((s) => s.kind === "category").length - 1, 0);
   const fanfare = Boolean(reveal && revealed);
-  const track = opening || !soundtrack ? undefined
+  const track = videoUrl || !soundtrack ? undefined
     : slide.kind === "intro" ? soundtrack.intro
     : slide.kind === "outro" ? soundtrack.outro
     : fanfare ? soundtrack.winners[round % soundtrack.winners.length]
@@ -118,12 +121,13 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   const go = useCallback((step: number) => show(index + step), [show, index]);
 
   useEffect(() => () => musicRef.current?.stop(), []);
-  useEffect(() => musicRef.current?.setPaused(paused || opening), [paused, opening]);
   useEffect(() => musicRef.current?.setMuted(muted), [muted]);
   // The fanfare lands on the drumroll's final hit; other changes crossfade.
   useEffect(() => {
     if (started && track) musicRef.current?.cue(track, { fade: fanfare ? 0.05 : 1.5 });
   }, [started, track, fanfare]);
+  // Select the next track before resuming so the previous fanfare stays silent.
+  useEffect(() => musicRef.current?.setPaused(paused || Boolean(videoUrl)), [paused, videoUrl]);
   useEffect(() => {
     const music = musicRef.current;
     if (!music || waiting) return;
@@ -149,6 +153,11 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
     return () => clearTimeout(timer);
   }, [waiting, slide.id, revealId, fail]);
 
+  const onVideoError = useCallback(() => {
+    if (slide.kind === "intro") fail(slide.videoUrl);
+    else go(1);
+  }, [slide, fail, go]);
+
   useEffect(() => {
     const video = videoRef.current;
     if (!started || !video) return;
@@ -160,10 +169,10 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
     video.play().catch((error) => {
       if (!active) return;
       if (error.name === "NotAllowedError") setPaused(true);
-      else fail("opening-video");
+      else onVideoError();
     });
     return () => { active = false; };
-  }, [started, opening, paused, fail]);
+  }, [started, videoUrl, paused, onVideoError]);
 
   useEffect(() => {
     const audio = lobbyRef.current;
@@ -177,7 +186,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   function start() {
     lobbyRef.current?.pause();
     musicRef.current = startMusic(Boolean(soundtrack));
-    if (opening) musicRef.current.setPaused(true);
+    if (videoUrl) musicRef.current.setPaused(true);
     setStarted(true);
   }
 
@@ -207,16 +216,17 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   }, [paused, revealed]);
 
   // Keep the preloaded element mounted across the start screen and the first slide.
-  const openingVideo = opening && (
+  const videoElement = videoUrl && (
     <video
       ref={videoRef}
-      className={styles.opening}
+      className={styles.presentationVideo}
       hidden={!started}
-      src="/wrapped/abertura.mp4"
+      key={videoUrl}
+      src={videoUrl}
       preload="auto"
       playsInline
       muted={muted}
-      onError={() => fail("opening-video")}
+      onError={onVideoError}
       onEnded={() => go(1)}
       onTimeUpdate={({ currentTarget: video }) => {
         if (videoProgress.current && video.duration) {
@@ -230,7 +240,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
     return (
       <div className={`${styles.stage} ${styles.themeMelon}`}>
         <LiveReactions started={started} />
-        {openingVideo}
+        {videoElement}
         {soundtrack && (
           <>
             <audio
@@ -269,16 +279,16 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
       style={{ "--reveal": `${revealMs}ms` } as CSSProperties}
     >
       <LiveReactions started={started} />
-      {openingVideo}
+      {videoElement}
       <div className={styles.progress} aria-hidden>
         {slides.map((s, i) => (
           <span key={s.id} className={styles.track}>
             <span
-              ref={opening && i === index ? videoProgress : undefined}
+              ref={videoUrl && i === index ? videoProgress : undefined}
               key={i === index ? `${s.id}-${ms}` : s.id}
               className={i < index ? styles.done : i === index && ms ? styles.running : undefined}
               style={i === index && ms ? { animationDuration: `${ms}ms` } : undefined}
-              onAnimationEnd={i === index && !opening && !finished ? () => go(1) : undefined}
+              onAnimationEnd={i === index && !videoUrl && !finished ? () => go(1) : undefined}
             />
           </span>
         ))}
@@ -286,7 +296,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
 
       <div className={styles.toolbar}>
         <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Continuar" : "Pausar"}>{paused ? "▶" : "❚❚"}</button>
-        <button type="button" onClick={() => setMuted((m) => !m)} aria-pressed={!muted} aria-label={opening ? (muted ? "Ativar som do vídeo" : "Silenciar vídeo") : (muted ? "Ativar música" : "Silenciar música")}>{muted ? "🔇" : "♪"}</button>
+        <button type="button" onClick={() => setMuted((m) => !m)} aria-pressed={!muted} aria-label={videoUrl ? (muted ? "Ativar som do vídeo" : "Silenciar vídeo") : (muted ? "Ativar música" : "Silenciar música")}>{muted ? "🔇" : "♪"}</button>
         <button type="button" onClick={() => setCaptions((c) => !c)} aria-pressed={captions} aria-label="Legendas">CC</button>
         <a href="/admin" aria-label="Fechar">✕</a>
       </div>
@@ -338,11 +348,11 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
       <button type="button" className={styles.prev} onClick={() => go(-1)} aria-label="Slide anterior" />
       <button type="button" className={styles.next} onClick={() => go(1)} aria-label="Próximo slide" />
 
-      {!opening && <div key={slide.id} className={styles.slide} aria-live="polite">
+      {!videoUrl && <div key={slide.id} className={styles.slide} aria-live="polite">
         <SlideView slide={slide} tileDelays={tileDelays} gridAt={gridAt} onRestart={() => show(0)} />
       </div>}
 
-      {captions && (
+      {captions && slide.narration && (
         <p key={`cc-${slide.id}-${revealed}`} className={styles.caption}>
           {caption(revealed && reveal?.revealNarration ? reveal.revealNarration : slide.narration)}
         </p>
@@ -362,6 +372,7 @@ function SlideView({ slide, tileDelays, gridAt, onRestart }: {
   onRestart: () => void;
 }) {
   switch (slide.kind) {
+    case "video": return null;
     case "intro":
       return (
         <div className={styles.center}>

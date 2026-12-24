@@ -17,7 +17,7 @@ type SlideBase = {
 };
 
 export type WrappedSlide = SlideBase & (
-  | { kind: "intro" }
+  | { kind: "intro" | "video"; videoUrl: string }
   | { kind: "category"; emoji: string; name: string }
   | { kind: "nominees"; name: string; nominees: WrappedNominee[] }
   | {
@@ -55,6 +55,7 @@ export function buildWrapped(categories: Category[], nominees: Nominee[]): Wrapp
   const slides: WrappedSlide[] = [{
     id: "intro",
     kind: "intro",
+    videoUrl: "/wrapped/abertura.mp4",
     narration: OPENING_SPEECH,
   }];
 
@@ -105,6 +106,15 @@ export function buildWrapped(categories: Category[], nominees: Nominee[]): Wrapp
       },
     );
   });
+
+  if (contested.length) {
+    slides.push({
+      id: "video-encerramento",
+      kind: "video",
+      videoUrl: "/wrapped/encerramento.mp4",
+      narration: "",
+    });
+  }
 
   slides.push({
     id: "encerramento",
@@ -171,13 +181,14 @@ export function withNarration(slides: WrappedSlide[], demo = false): WrappedSlid
   const url = (text: string) => `/api/wrapped/narration/${narrationHash(text)}${demo ? "?demo=1" : ""}`;
   return slides.map((slide) => ({
     ...slide,
-    audioUrl: url(slide.narration),
+    audioUrl: slide.kind === "video" ? undefined : url(slide.narration),
     ...(slide.kind === "winner" && slide.revealNarration ? { revealAudioUrl: url(slide.revealNarration) } : {}),
   }));
 }
 
 /** Every text this slide speaks. */
 export function spokenTexts(slide: WrappedSlide) {
+  if (slide.kind === "video") return [];
   return slide.kind === "winner" && slide.revealNarration ? [slide.narration, slide.revealNarration] : [slide.narration];
 }
 
