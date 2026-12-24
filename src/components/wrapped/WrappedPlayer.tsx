@@ -51,6 +51,8 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
   const [cues, setCues] = useState<(number | null)[]>();
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
   const [muted, setMuted] = useState(false);
+  const lobbyRef = useRef<HTMLAudioElement>(null);
+  const [lobbyPlaying, setLobbyPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const videoProgress = useRef<HTMLSpanElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -163,7 +165,17 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
     return () => { active = false; };
   }, [started, opening, paused, fail]);
 
+  useEffect(() => {
+    const audio = lobbyRef.current;
+    if (!audio || started) return;
+    audio.volume = 0.35;
+    // Browsers may require a user gesture. The music button stays available.
+    void audio.play().catch(() => {});
+    return () => audio.pause();
+  }, [started, soundtrack?.intro]);
+
   function start() {
+    lobbyRef.current?.pause();
     musicRef.current = startMusic(Boolean(soundtrack));
     if (opening) musicRef.current.setPaused(true);
     setStarted(true);
@@ -219,6 +231,25 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
       <div className={`${styles.stage} ${styles.themeMelon}`}>
         <LiveReactions started={started} />
         {openingVideo}
+        {soundtrack && (
+          <>
+            <audio
+              ref={lobbyRef}
+              src={soundtrack.intro}
+              loop
+              onPlaying={() => setLobbyPlaying(true)}
+              onPause={() => setLobbyPlaying(false)}
+            />
+            <button type="button" className={styles.lobbyMusic} onClick={() => {
+              const audio = lobbyRef.current;
+              if (!audio) return;
+              if (audio.paused) void audio.play().catch(() => {});
+              else audio.pause();
+            }}>
+              {lobbyPlaying ? "♪ Pausar música" : "♪ Tocar música"}
+            </button>
+          </>
+        )}
         <div className={styles.rays} aria-hidden />
         <div className={styles.center}>
           <Logo />
