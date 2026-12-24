@@ -1,0 +1,44 @@
+.invite {
+  position: absolute;
+  top: 1.6rem;
+  left: 1rem;
+  z-index: 6;
+  background: #fff8e9;
+  color: #24372b;
+  border-radius: 1rem;
+  box-shadow: 0 4px 24px #2002;
+  text-align: center;
+}
+.invite button { padding: .7rem 1rem; font-size: .875rem; font-weight: 700; cursor: pointer; }
+.invite svg { display: block; margin: 0 auto .6rem; max-width: 24vmin; height: auto; }
+.layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; }
+.layer > div { position: absolute; translate: -50% -50%; line-height: 1; font-size: clamp(3rem, 8vmin, 7rem); }
+.float { animation: rise 2.3s ease-out both; }
+@keyframes rise {
+  from { transform: translateY(15vh) scale(.5); }
+  18% { transform: translateY(-12vh) scale(1.25) rotate(var(--tilt)); }
+  70% { opacity: 1; }
+  to { transform: translateY(-76vh) rotate(var(--tilt)); opacity: 0; }
+}
+.throw { animation: fade 2s linear both; }
+.throw span { display: block; animation: fly .62s linear both; }
+.throw svg { position: absolute; width: 330%; max-width: none; top: -115%; left: -115%; rotate: var(--tilt); animation: splat 1.38s .62s ease-out both; }
+@keyframes fly {
+  from { transform: translate(var(--from), 85vh) rotate(-540deg) scale(3); }
+  65% { transform: translate(calc(var(--from) * .3), -12vh) rotate(-180deg) scale(1.6); }
+  95% { transform: scale(1); }
+  99% { transform: scale(1.6, .65); opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes splat {
+  from { transform: scale(0); }
+  9% { transform: scale(1.15); }
+  20% { transform: scale(1); }
+  to { transform: translateY(12%) scale(1, 1.12); }
+}
+@keyframes fade { 0%, 72% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .float, .throw { animation: fade 1s both; }
+  .throw span { animation: none; }
+  .throw svg { display: none; }
+}
