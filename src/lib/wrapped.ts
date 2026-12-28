@@ -175,10 +175,17 @@ export function narrationHash(text: string) {
   return createHash("sha256").update(key).digest("hex").slice(0, 24);
 }
 
-/** The narrator voice is synthesized on first play by /api/wrapped/narration and cached. */
-export function withNarration(slides: WrappedSlide[], demo = false): WrappedSlide[] {
+/**
+ * Points each slide at its narrator clip in /api/wrapped/narration. With `stored`, only clips
+ * the admin already synced get audio; the rest play with captions. The demo, without
+ * `stored`, synthesizes on first play.
+ */
+export function withNarration(slides: WrappedSlide[], demo = false, stored?: ReadonlySet<string>): WrappedSlide[] {
   if (!process.env.ELEVENLABS_API_KEY) return slides;
-  const url = (text: string) => `/api/wrapped/narration/${narrationHash(text)}${demo ? "?demo=1" : ""}`;
+  const url = (text: string) => {
+    const hash = narrationHash(text);
+    return !stored || stored.has(hash) ? `/api/wrapped/narration/${hash}${demo ? "?demo=1" : ""}` : undefined;
+  };
   return slides.map((slide) => ({
     ...slide,
     audioUrl: slide.kind === "video" ? undefined : url(slide.narration),
@@ -192,8 +199,17 @@ export function spokenTexts(slide: WrappedSlide) {
   return slide.kind === "winner" && slide.revealNarration ? [slide.narration, slide.revealNarration] : [slide.narration];
 }
 
-/** Clips to generate ahead of playback; nominee lists also need word timing. */
+/** Every clip the ceremony can play, once each; nominee lists also need word timing. */
+export function narrationClips(slides: WrappedSlide[]) {
+  const timed = new Map<string, boolean>();
+  for (const slide of slides) {
+    for (const text of spokenTexts(slide)) timed.set(text, timed.get(text) || slide.kind === "nominees");
+  }
+  return [...timed].map(([text, timed]) => ({ text, timed }));
+}
+
+/** Clips the demo generates ahead of playback. */
 export function spokenClips(slides: WrappedSlide[]) {
   // The opening MP4 has its own audio. Only request the scripted fallback on video failure.
-  return slides.filter(slide => slide.kind !== "intro").flatMap((slide) => spokenTexts(slide).map((text) => ({ text, timed: slide.kind === "nominees" })));
+  return narrationClips(slides.filter(slide => slide.kind !== "intro"));
 }

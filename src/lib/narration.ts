@@ -37,9 +37,27 @@ async function cachedOrSynthesized(text: string, timed: boolean): Promise<Clip> 
   return clip;
 }
 
+/** The stored clip for `text`, never synthesized; null until the admin syncs it. */
+export async function storedNarration(text: string, timed = false): Promise<Clip | null> {
+  await ensureDatabase();
+  const { rows: [cached] } = await getPool().query<Clip>("SELECT audio, alignment FROM wrapped_narrations WHERE hash = $1", [narrationHash(text)]);
+  return cached && (cached.alignment || !timed) ? cached : null;
+}
+
+/** Hashes of the clips already stored; a timed clip counts only with its word timing. */
+export async function storedNarrations(clips: { text: string; timed: boolean }[]): Promise<Set<string>> {
+  if (!clips.length) return new Set();
+  await ensureDatabase();
+  const { rows } = await getPool().query<{ hash: string; timed: boolean }>(
+    "SELECT hash, alignment IS NOT NULL AS timed FROM wrapped_narrations WHERE hash = ANY($1)",
+    [clips.map((c) => narrationHash(c.text))],
+  );
+  const stored = new Map(rows.map((r) => [r.hash, r.timed]));
+  return new Set(clips.map((c) => narrationHash(c.text)).filter((hash, i) => stored.has(hash) && (!clips[i].timed || stored.get(hash))));
+}
+
 /** Seconds at which each phrase is first spoken, searched in order; null when not found. */
-export async function narrationCues(text: string, phrases: string[]) {
-  const { alignment } = await narrate(text, true);
+export function narrationCues(alignment: Alignment | null, phrases: string[]) {
   if (!alignment) return phrases.map(() => null);
   const spoken = alignment.characters.join("").toLocaleLowerCase("pt-BR");
   let from = 0;
