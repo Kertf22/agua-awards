@@ -5,6 +5,7 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import pg from 'pg';
+import { createPhoneSession } from '../src/lib/phone-login.ts';
 import { cleanCategoryName, normalizeParticipantPhone } from '../src/lib/participation.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'agua-pg-'));
@@ -23,6 +24,12 @@ try {
   assert.equal(normalizeParticipantPhone('55 11 91234 5678'), phone);
   assert.equal(normalizeParticipantPhone('abcd'), null);
   await database.query(`INSERT INTO users(id,name,name_key,phone) VALUES ('p','Ana','ana',$1),('q','Ana','ana','+5521912345678')`, [phone]);
+  Object.assign(process.env, { NODE_ENV: 'production', VERCEL_ENV: 'production' });
+  assert.equal(await createPhoneSession(database, '(11) 91234-5678', 'known'), '');
+  assert.ok(await createPhoneSession(database, '+55 79 98888-7777', 'unknown'));
+  assert.ok(await createPhoneSession(database, '+55 (79)', 'invalid'));
+  assert.deepEqual((await database.query('SELECT token, user_id FROM user_sessions')).rows, [{ token: 'known', user_id: 'p' }]);
+  assert.equal((await database.query('SELECT count(*)::int AS n FROM users')).rows[0].n, 2);
   await assert.rejects(database.query(`INSERT INTO users(id,name,name_key,phone) VALUES ('r','Bia','bia',$1)`, [phone]), { constraint: 'users_phone_idx' });
   await database.query(`INSERT INTO seasons (id,name,active) VALUES ('s','2026',true),('t','2027',false)`);
   const category = (id, name, creator = 'p', season = 's') => database.query(`INSERT INTO categories(id,season_id,slug,name,created_by) VALUES ($1,$2,$1,$3,$4) RETURNING clean_name`, [id, season, name, creator]);

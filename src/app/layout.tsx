@@ -7,7 +7,6 @@ import { Droplet } from "@/components/Droplet";
 import { RealtimeUpdates } from "@/components/RealtimeUpdates";
 import "./globals.css";
 import { currentProfile } from "@/lib/user";
-import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { ParticipantForm } from "@/components/ParticipantForm";
 import { logoutParticipant } from "./user-actions";
 
@@ -44,7 +43,7 @@ async function SessionLayout({ children }: { children: ReactNode }) {
     return <main className="flex-1">{children}</main>;
   }
   const user = await currentProfile();
-  if (!user?.registered) return <ParticipantForm name={user?.name} phoneOnly={isDevParticipantDatabase()} />;
+  if (!user?.registered) return <ParticipantForm />;
   return (
     <>
       <header className="sticky top-0 z-40 bg-foam">

@@ -4,22 +4,17 @@ import { useActionState, useState } from "react";
 import { enter } from "@/app/user-actions";
 import { DEFAULT_PHONE_PREFIX, editParticipantPhone, maskParticipantPhone } from "@/lib/phone-mask";
 
-export function ParticipantForm({ name, phoneOnly }: { name?: string; phoneOnly: boolean }) {
+export function ParticipantForm() {
   const [phone, setPhone] = useState(DEFAULT_PHONE_PREFIX);
   const [error, action, pending] = useActionState(enter, "");
   const input = "mt-2 w-full rounded-xl border border-ink/20 bg-white px-4 py-3 font-normal focus:outline-water";
   return (
     <main className="m-auto w-full max-w-md px-6 py-16">
-      <h1 className="page-title">{name && !phoneOnly ? "Complete seu cadastro" : "Bem-vindo ao Água Awards"}</h1>
+      <h1 className="page-title">Bem-vindo ao Água Awards</h1>
       <p className="mt-3 text-faded">
-        {phoneOnly ? "Entre com o número do WhatsApp já cadastrado." : "Use seu número do WhatsApp. Ele não aparece nas indicações nem no ranking."}
+        Entre com o número do WhatsApp já cadastrado.
       </p>
       <form action={action} className="mt-8 flex flex-col gap-4">
-        {!phoneOnly && (
-          <label className="font-semibold">Seu nome
-            <input name="name" required maxLength={60} defaultValue={name} autoComplete="name" className={input} />
-          </label>
-        )}
         <label className="font-semibold">WhatsApp com DDD
           <input type="tel" inputMode="tel" name="phone" required autoComplete="tel"
             value={phone} placeholder="+55 (79) 91234-5678" className={`${input} tabular-nums`}

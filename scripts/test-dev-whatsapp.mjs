@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import pg from 'pg';
 import { readMcpSeason } from '../src/lib/db.ts';
 import { submitDevWhatsApp } from '../src/lib/dev-whatsapp.ts';
-import { createDevPhoneSession } from '../src/lib/dev-phone-login.ts';
+import { createPhoneSession } from '../src/lib/phone-login.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'agua-dev-'));
 const data = join(dir, 'db');
@@ -33,12 +33,12 @@ try {
   for (const url of ['not a database URL', 'postgres://localhost/other']) {
     process.env.DATABASE_URL = url;
     assert.equal((await submitDevWhatsApp(pool, category)).status, 'rejected');
-    assert.ok(await createDevPhoneSession(pool, identity.phone, 'wrong-db'));
+    assert.ok(await createPhoneSession(pool, identity.phone, 'wrong-db'));
   }
   process.env.DATABASE_URL = target;
   process.env.NODE_ENV = 'production';
   assert.equal((await submitDevWhatsApp(pool, category)).status, 'rejected');
-  assert.ok(await createDevPhoneSession(pool, identity.phone, 'production'));
+  assert.ok(await createPhoneSession(pool, identity.phone, 'production'));
   process.env.NODE_ENV = 'development';
   const send = submission => submitDevWhatsApp(pool, submission);
   const results = await Promise.all([send(category), send(category)]);
@@ -63,15 +63,15 @@ try {
   await pool.query(`INSERT INTO users(id,phone,name,name_key) VALUES ('web','+5511911111111','Teste','teste')`);
   assert.equal((await send({ ...category, input: { ...category.input, categoryName: 'Outra', phone: '+5511911111111', requestId: '8'.repeat(64) } })).status, 'rejected');
   assert.equal((await pool.query('SELECT * FROM dev_whatsapp_receipts')).rowCount, 4);
-  assert.ok(await createDevPhoneSession(pool, '+55 79 ', 'incomplete'));
-  assert.ok(await createDevPhoneSession(pool, '+55 79 98888-7777', 'unknown'));
-  assert.equal(await createDevPhoneSession(pool, '+55 11 8111-1111', 'original'), '');
-  assert.equal(await createDevPhoneSession(pool, '+55 11 98111-1111', 'modern'), '');
+  assert.ok(await createPhoneSession(pool, '+55 79 ', 'incomplete'));
+  assert.ok(await createPhoneSession(pool, '+55 79 98888-7777', 'unknown'));
+  assert.equal(await createPhoneSession(pool, '+55 11 8111-1111', 'original'), '');
+  assert.equal(await createPhoneSession(pool, '+55 11 98111-1111', 'modern'), '');
   const sessions = await pool.query('SELECT user_id FROM user_sessions');
   assert.equal(sessions.rowCount, 2);
   assert.ok(sessions.rows.every(row => row.user_id === sessions.rows[0].user_id && row.user_id.startsWith('wa-dev:')));
   await pool.query(`INSERT INTO users(id,phone,name,name_key) VALUES ('exact','+5511981111111','Outro','outro')`);
-  assert.equal(await createDevPhoneSession(pool, '+55 11 98111-1111', 'match'), '');
+  assert.equal(await createPhoneSession(pool, '+55 11 98111-1111', 'match'), '');
   assert.equal((await pool.query(`SELECT user_id FROM user_sessions WHERE token='match'`)).rows[0].user_id, 'exact');
   console.log('OK: login DEV por telefone, formato antigo, preferência pelo número exato e bloqueio de desconhecidos.');
   await pool.query(`DELETE FROM categories WHERE nominee_type='image'`);
@@ -181,20 +181,20 @@ try {
   syncParticipants();
   assert.equal(access.query('SELECT count(*) n FROM sandbox_grants').get().n, 0);
   access.close();
-  assert.equal(await createDevPhoneSession(pool, '+55 11 98333-3333', 'registered'), '');
+  assert.equal(await createPhoneSession(pool, '+55 11 98333-3333', 'registered'), '');
   assert.equal((await pool.query('SELECT count(*)::int n FROM users')).rows[0].n, 4);
   assert.equal((await pool.query(`SELECT name FROM users WHERE id='web'`)).rows[0].name, 'Teste');
   assert.equal((await pool.query(`SELECT people::text FROM dev_participant_snapshot`)).rows[0].people.includes('+5511'), false);
   console.log('OK: cadastro explícito, login antes de publicar, repetição, privacidade e conflitos.');
   Object.assign(process.env, { NODE_ENV: 'production', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'dev', DEV_PREVIEW_ENABLED: '1' });
-  assert.equal(await createDevPhoneSession(pool, identity.phone, 'preview'), '');
+  assert.equal(await createPhoneSession(pool, identity.phone, 'preview'), '');
   assert.equal((await send(category)).status, 'rejected');
   for (const [key, value] of Object.entries({
     VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'main', DEV_PREVIEW_ENABLED: '0', DATABASE_URL: 'postgres://localhost/other',
   })) {
     const previous = process.env[key];
     process.env[key] = value;
-    assert.ok(await createDevPhoneSession(pool, identity.phone, 'blocked'), key);
+    assert.ok(await createPhoneSession(pool, identity.phone, 'blocked'), key);
     process.env[key] = previous;
   }
   console.log('OK: bloqueio de produção e banco incorreto, concorrência, repetição, duplicatas, identidade, texto, imagem e exclusão.');
