@@ -43,7 +43,7 @@ Para mostrar os perfis do WhatsApp na aba **Participantes** do Preview, rode na 
 
 ## Administração
 
-Em [`/admin`](http://localhost:3000/admin), use **Categorias** para buscar, editar ou expandir uma categoria e gerenciar indicações. Em **Temporadas**, ajuste a divulgação ou inicie uma nova edição. Em DEV, **Participantes** reúne as permissões do WhatsApp e o histórico recente. Todas as abas compartilham o mesmo login administrativo.
+Em [`/admin`](http://localhost:3000/admin), use **Categorias** para buscar, editar ou expandir uma categoria e gerenciar indicações. Em **Temporadas**, ajuste a divulgação ou inicie uma nova edição. Em DEV, **Participantes** reúne as permissões do WhatsApp e o histórico recente. Todas as abas aceitam `admin` com `ADMIN_PASSWORD` ou `thiago` com `ADMIN_THIAGO_PASSWORD`. Remover ou trocar uma senha invalida as sessões daquele usuário.
 
 ## Banco — Neon Postgres
 
