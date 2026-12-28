@@ -2,10 +2,12 @@ import Link from "next/link";
 import { isAdmin } from "@/lib/admin";
 import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { getPool, readDatabase } from "@/lib/db";
+import { narrationStatus } from "@/lib/wrapped-server";
 import { login, logout } from "./actions";
 import { AdminWorkspace } from "./AdminDialog";
 import { AdminIcon } from "./AdminIcon";
 import { Categories } from "./Categories";
+import { NarrationSync } from "./NarrationSync";
 import { ParticipantSection } from "./ParticipantSection";
 import { Seasons } from "./Seasons";
 import styles from "./admin.module.css";
@@ -22,6 +24,11 @@ async function ActiveCategories() {
   const db = await readDatabase();
   const { rows } = await getPool().query<{ name: string }>("SELECT name FROM seasons WHERE active");
   return <Categories season={rows[0]?.name} categories={db.categories} nominees={db.nominees} resultsVisible={db.resultsVisible} />;
+}
+
+async function WrappedNarration() {
+  const { total, missing } = await narrationStatus();
+  return <NarrationSync total={total} missing={missing} configured={Boolean(process.env.ELEVENLABS_API_KEY)} />;
 }
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
@@ -52,6 +59,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         <Link href="/admin/wrapped" className={styles.quiet}>▶ Assistir ao Wrapped</Link>
         <form action={logout}><button className={styles.quiet} title="Encerrar apenas a sessão administrativa">Sair do painel</button></form>
       </header>
+      <WrappedNarration />
       <nav aria-label="Administração" className={styles.tabs}>
         {tabs.map(tab => (
           <Link key={tab.id} href={tab.href} aria-current={active.id === tab.id ? "page" : undefined}>

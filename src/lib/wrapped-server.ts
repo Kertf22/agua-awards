@@ -1,6 +1,7 @@
 import { isAdmin } from "@/lib/admin";
 import { readDatabaseWithResults } from "@/lib/db";
-import { buildWrapped } from "@/lib/wrapped";
+import { storedNarrations } from "@/lib/narration";
+import { buildWrapped, narrationClips, narrationHash } from "@/lib/wrapped";
 import { wrappedDemo } from "@/lib/wrapped-demo";
 
 /**
@@ -16,4 +17,13 @@ export async function loadWrapped(demo: boolean) {
   if (!(await isAdmin())) return { slides: null, resultsAt: null };
   const db = await readDatabaseWithResults();
   return { slides: buildWrapped(db.categories, db.nominees), resultsAt: db.resultsAt };
+}
+
+/** Which narrator clips the current categories and results need, and which are still missing. */
+export async function narrationStatus() {
+  const { slides } = await loadWrapped(false);
+  const clips = narrationClips(slides ?? []);
+  const stored = await storedNarrations(clips);
+  const missing = clips.map((c) => narrationHash(c.text)).filter((hash) => !stored.has(hash));
+  return { total: clips.length, missing, clips, stored };
 }

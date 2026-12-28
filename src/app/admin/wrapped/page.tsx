@@ -2,10 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WrappedPlayer } from "@/components/wrapped/WrappedPlayer";
-import { after } from "next/server";
-import { warmNarrations } from "@/lib/narration";
-import { spokenClips, withNarration, wrappedSoundtrack } from "@/lib/wrapped";
-import { loadWrapped } from "@/lib/wrapped-server";
+import { withNarration, wrappedSoundtrack } from "@/lib/wrapped";
+import { loadWrapped, narrationStatus } from "@/lib/wrapped-server";
 
 export const instant = false;
 
@@ -26,7 +24,7 @@ export default async function WrappedPage() {
     );
   }
 
-  // Start generating the narrator voice while the start screen is up.
-  after(() => warmNarrations(spokenClips(slides)));
-  return <WrappedPlayer soundtrack={wrappedSoundtrack()} slides={withNarration(slides)} />;
+  // Only clips synced from the admin page play; the rest fall back to captions.
+  const { stored } = await narrationStatus();
+  return <WrappedPlayer soundtrack={wrappedSoundtrack()} slides={withNarration(slides, false, stored)} />;
 }

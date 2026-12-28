@@ -102,6 +102,32 @@
 .winner { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; max-width: 34rem; }
 .winner .title { color: var(--accent); font-size: clamp(2rem, 7vw, 4.25rem); }
 .winnerImage { max-height: 38dvh; max-width: min(80vw, 26rem); object-fit: contain; box-shadow: 0 0 0 6px var(--accent), 0 20px 60px rgb(0 0 0 / 0.5); }
+/* Tie: a grid that shrinks with the number of winners instead of stacking them off-screen. */
+.tie {
+  --c: var(--cols);
+  --r: var(--rows);
+  display: grid;
+  grid-template-columns: repeat(var(--c), minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  width: min(92vw, 56rem);
+}
+.tie .winner { max-width: none; min-width: 0; gap: 0.35rem; }
+.tie .winnerImage {
+  max-height: calc(40dvh / var(--r));
+  max-width: 100%;
+  box-shadow: 0 0 0 4px var(--accent), 0 12px 30px rgb(0 0 0 / 0.45);
+}
+.tie .winner .title {
+  font-size: calc(clamp(2rem, 7vw, 4.25rem) / (1 + (var(--c) - 1) * 0.55 + (var(--r) - 1) * 0.25));
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.tie .lead { font-size: clamp(0.8rem, 1.8vw, 1rem); }
+@media (max-width: 560px) {
+  .tie { --c: var(--cols-narrow); --r: var(--rows-narrow); }
+}
 .points { font-family: Impact, "Arial Black", sans-serif; font-size: clamp(1.5rem, 4vw, 2.25rem); letter-spacing: 0.02em; }
 .runners { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.25rem; font-size: 0.9rem; opacity: 0.7; }
 .rays {
