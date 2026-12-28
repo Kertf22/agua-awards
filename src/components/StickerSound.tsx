@@ -6,7 +6,7 @@ export function useStickerSound(src: string, title: string) {
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!src.startsWith("/api/dev-media/") || !src.endsWith("?sound=1")) {
+  if (!/^\/api\/(dev|whatsapp)-media\//.test(src) || !src.endsWith("?sound=1")) {
     return { audio: null, toggle: null };
   }
 

@@ -99,7 +99,7 @@ function toCategory(row: CategoryRow): Category {
 
 function toNominee(row: NomineeRow): Nominee {
   // WhatsApp supplies a placeholder title for media, including older submissions.
-  const automaticTitle = row.image_url.startsWith("/api/dev-media/") &&
+  const automaticTitle = /^\/api\/(dev|whatsapp)-media\//.test(row.image_url) &&
     (row.title === "Figurinha do WhatsApp" || row.title === "Imagem do WhatsApp");
   const title = automaticTitle ? row.caption?.trim() || row.title.replace(" do WhatsApp", "") : row.title;
   return {
