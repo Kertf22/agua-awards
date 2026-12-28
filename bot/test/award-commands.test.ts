@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
-import { formatAwardQuery } from "../src/award-commands.ts";
+import { formatAwardHelp, formatAwardQuery } from "../src/award-commands.ts";
 import { createCommandQueue } from "../src/command-queue.ts";
 import { createGroupInbox, parseGroupJid } from "../src/group-inbox.ts";
 
@@ -70,6 +70,32 @@ test("consulta indisponível devolve o comando para nova tentativa sem expor det
   assert.doesNotMatch(replies[0], /private/);
   assert.equal(db.prepare("SELECT failure FROM commands").get()?.failure, "query");
 });
+
+test("ajuda DEV inclui criação, acesso e Luna sem administração", () => {
+  const help = formatAwardHelp(true, true);
+  for (const command of ["acesso", "criar texto", "criar imagem", "criar pessoa"]) {
+    assert.ok(help.includes(`!agua ${command}`));
+  }
+  assert.match(help, /Luna/);
+  assert.doesNotMatch(help, /administra|autorizar|revogar|npm run|Modo de prévia/i);
+});
+
+for (const command of ["!agua comandos", "!agua ajuda"]) {
+  test(`${command} mostra ajuda pública local sem comandos administrativos`, async t => {
+    const db = new DatabaseSync(":memory:");
+    t.after(() => db.close());
+    const capture = createGroupInbox(db, group);
+    const queue = createCommandQueue(db, group, async () => assert.fail("sem MCP"), async () => assert.fail("sem Luna"));
+    capture([{ key: { remoteJid: group, id: "help" }, message: { conversation: command } }]);
+    const replies: string[] = [];
+    await queue.connect({ verify, async react() {}, async reply(_, __, text) { replies.push(text); } });
+    assert.equal(replies.length, 1);
+    assert.match(replies[0], /!agua categorias/);
+    assert.match(replies[0], /!agua indicar/);
+    assert.match(replies[0], /Modo de prévia/);
+    assert.doesNotMatch(replies[0], /administra|autorizar|revogar|npm run|!agua criar/i);
+  });
+}
 
 test("!agua site responde só com a URL pública, sem MCP nem Luna", async t => {
   const db = new DatabaseSync(":memory:");

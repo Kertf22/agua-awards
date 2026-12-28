@@ -4,6 +4,8 @@ import { connectAwardsMcp } from "./awards-mcp.ts";
 export function parseAwardCommand(text: unknown) {
   if (typeof text !== "string") return null;
   switch (text.trim().toLowerCase()) {
+    case "!agua ajuda":
+    case "!agua comandos": return "comandos";
     case "!agua site": return "site";
     case "!agua ping": return "ping";
     case "!agua categorias": return "categorias";
@@ -14,7 +16,55 @@ export function parseAwardCommand(text: unknown) {
   }
 }
 
-type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping" | "site">;
+type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping" | "site" | "comandos">;
+
+export function formatAwardHelp(devWrite: boolean, luna: boolean) {
+  const sections = [`💧 *Água Awards — Comandos do Grupo teste*
+
+📋 *Consultas*
+!agua comandos — mostrar esta lista
+!agua ajuda — abrir a mesma lista
+!agua ping — testar o bot
+!agua site — receber o link do site
+!agua categorias — ver categorias e números
+!agua indicacoes — listar indicações
+!agua ranking — ver o resultado, se divulgado
+
+👤 *Seu perfil*
+!agua cadastro — identificar seu perfil pelo WhatsApp`];
+  if (devWrite) {
+    sections[0] += `
+!agua acesso — conferir suas permissões
+
+🏆 *Criar categorias*
+!agua criar texto "Frase do ano" 💬
+!agua criar imagem "Melhores fotos" 📸
+!agua criar pessoa "Revelação do ano" ⭐
+O emoji é opcional. Para criar categorias e enviar indicações, faça o cadastro e confira seu acesso.`;
+  } else {
+    sections.push("👀 *Modo de prévia*\nAs indicações não serão publicadas.");
+  }
+  sections.push(`🎯 *Fazer indicações*
+Responda à mensagem original usando o número ou o nome da categoria:
+!agua indicar 1
+!agua indicar "Frase do ano"
+
+📸 *Fotos e figurinhas*
+Responda a uma mídia que você enviou. A legenda entre aspas é opcional:
+!agua indicar "Melhores fotos" "O melhor momento"
+
+⭐ *Indicar uma pessoa*
+Selecione o contato na lista de menções do WhatsApp:
+!agua indicar "Revelação do ano" @Andresa
+!agua indicar 3 @Andresa "A própria lenda"
+
+✅ *Confirmação*
+Se o bot pedir confirmação, responda em até 2 minutos com *sim* para confirmar ou *não* para cancelar.`);
+  if (luna) sections.push(`🤖 *Pergunte à Luna*
+!agua quais categorias temos este ano?
+!agua como está o ranking?`);
+  return sections.join("\n\n");
+}
 type AwardsClient = Awaited<ReturnType<typeof connectAwardsMcp>>;
 
 function formatList(title: string, rows: string[]) {

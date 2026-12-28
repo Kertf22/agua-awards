@@ -7,7 +7,7 @@ import { isNominationRequest, previewNomination } from "./nomination-preview.ts"
 import { lunaQuestion, type classifyLunaIntent } from "./luna-intent.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { WAMessageKey } from "baileys";
-import { parseAwardCommand, queryAwards } from "./award-commands.ts";
+import { formatAwardHelp, parseAwardCommand, queryAwards } from "./award-commands.ts";
 
 type CommandTransport = {
   verify: () => Promise<void>;
@@ -188,6 +188,8 @@ export function createCommandQueue(
             } else if (command === "category_help" || command === "dev_write" || command === "dev_access" || command === "access_help") {
               response = "Cadastros e permissões exigem uma nova mensagem com o modo DEV ativo.";
               failure = "dev_disabled";
+            } else if (command === "comandos") {
+              response = formatAwardHelp(Boolean(devWriter), Boolean(classify));
             } else if (command === "site") {
               response = "https://agua-awards.vercel.app";
             } else if (command === "register") {
@@ -224,7 +226,7 @@ export function createCommandQueue(
               response = "Não consegui interpretar a pergunta agora. Tente !agua site, !agua categorias, !agua indicacoes ou !agua ranking.";
             } else if (command === "desconhecido") {
               failure = "unknown_intent";
-              response = "Não reconheci o pedido. Use !agua site, !agua categorias, !agua indicacoes ou !agua ranking.";
+              response = "Não reconheci o pedido. Envie !agua comandos para ver a lista completa.";
             } else {
               try {
                 response = await query(command);

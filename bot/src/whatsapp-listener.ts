@@ -21,7 +21,11 @@ const log = pino({ base: null, timestamp: pino.stdTimeFunctions.isoTime }, pino.
     Number(process.env.BOT_LOG_MAX_BYTES ?? 5_242_880),
     Number(process.env.BOT_LOG_KEEP ?? 3)) },
 ]));
-const capture = group ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
+const sandboxOnly = process.argv.includes("--sandbox-only");
+if (sandboxOnly && (!process.argv.includes("--sandbox") || listGroups)) {
+  throw new Error("--sandbox-only exige --sandbox e não permite --groups.");
+}
+const capture = group && !sandboxOnly ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
 const enableLuna = process.argv.includes("--luna");
 const devWrite = process.argv.includes("--dev-write");
 if (devWrite && (!process.env.MCP_DEV_WRITE_TOKEN || !process.argv.includes("--sandbox"))) {
@@ -115,10 +119,10 @@ function connectWhatsApp() {
       }, "Grupo teste · histórico dos últimos 30 minutos");
     });
   }
-  if (capture) {
+  if (capture || sync) {
     socket.ev.on("messages.upsert", ({ messages, type }) => {
       try {
-        const batch = capture(messages);
+        const batch = capture?.(messages);
         if (batch) log.info(batch, "Lote do grupo processado");
       } catch {
         stopListener("Falha ao gravar mensagens. Verifique o SQLite e o espaço em disco.");
@@ -136,7 +140,7 @@ function connectWhatsApp() {
     if (connection === "open") {
       retries = 0;
       if (!listGroups) {
-        log.info("WhatsApp conectado. Monitorando o grupo configurado.");
+        log.info(sandboxOnly ? "WhatsApp conectado. Captura principal desativada." : "WhatsApp conectado. Monitorando o grupo configurado.");
         if (sandbox) {
           try {
             await sandbox.verify(socket);

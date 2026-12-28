@@ -5,6 +5,8 @@
   "packageManager": "bun@1.2.22",
   "scripts": {
     "dev": "next dev",
+    "bot:teste": "bash scripts/whatsapp-rex.sh teste",
+    "bot:principal": "bash scripts/whatsapp-rex.sh principal",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

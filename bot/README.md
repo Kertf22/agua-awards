@@ -1,5 +1,14 @@
 # Captura local do WhatsApp
 
+## Atalhos do Rex
+
+Na raiz do projeto, com Rex, jq, Node e Bun disponíveis, escolha **um** modo:
+
+- `bun run bot:teste` — apenas Grupo teste, com Luna, escrita DEV, logs e métricas. Inicia o site em `127.0.0.1:3000` se necessário. O listener usa `npm run sandbox:dev -- --sandbox-only` para não capturar o grupo principal.
+- `bun run bot:principal` — apenas captura, logs e métricas do grupo principal, sem comandos, Luna ou escrita DEV.
+
+Para trocar de grupo, feche a aba do bot anterior. Os dois usam a mesma sessão. Se o site já estava aberto em outra aba, os logs dele continuam lá.
+
 Use Node 24 LTS e Bun. Na pasta `bot/`, com uma única instância por sessão:
 
 ```sh
@@ -121,6 +130,7 @@ Depois de “Sandbox ativa”, envie um comando no **Grupo teste** ou digite ape
 
 | WhatsApp | Comportamento |
 | --- | --- |
+| `!agua comandos` ou `!agua ajuda` | Mostra os comandos públicos e exemplos do modo ativo, sem consultar MCP ou Luna. |
 | `!agua site` | Envia https://agua-awards.vercel.app sem consultar MCP ou Luna. |
 | `!agua ping` | Valida as reações sem usar MCP. |
 | `!agua categorias` | Lista os nomes das categorias da temporada. |
