@@ -11,6 +11,16 @@
   font-family: var(--font-instrument), system-ui, sans-serif;
 }
 
+.presentationVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: black;
+  z-index: 1;
+}
+
 .themeMelon { --bg: radial-gradient(circle at 30% 20%, #e0473e, #8f1f1a 70%); --fg: #fff6e6; --accent: #fff3d6; }
 .themeRind { --bg: radial-gradient(circle at 70% 30%, #4d9a74, #1d4a35 75%); --fg: #fff6e6; --accent: #ffcfc9; }
 .themeCream { --bg: #f3ecd7; --fg: #242820; --accent: #b92d26; }
@@ -137,6 +147,20 @@
 .stage[data-paused] .slide *,
 .stage[data-paused] .caption { animation-play-state: paused; }
 
+.lobbyMusic {
+  position: absolute;
+  top: 1.5rem;
+  right: 1rem;
+  z-index: 4;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border-radius: 1rem;
+  background: #0004;
+  color: var(--fg);
+  font-weight: 700;
+  font-size: .875rem;
+  cursor: pointer;
+}
 .toolbar { position: absolute; top: 1.5rem; right: 0.75rem; z-index: 4; display: flex; gap: 0.25rem; }
 .toolbar > * { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; font-weight: 800; color: var(--fg); font-size: 0.9rem; }
 .toolbar [aria-pressed="false"] { opacity: 0.45; }
