@@ -24,9 +24,9 @@ export async function Seasons() {
   await ensureDatabase();
   const { rows } = await getPool().query<Season>(`
     SELECT s.id, s.name, s.active, count(DISTINCT c.id)::int AS categories, count(n.id)::int AS nominees,
-      CASE WHEN s.results_at <= now() THEN COALESCE(sum(n.votes), 0)::int END AS votes,
+      CASE WHEN s.results_at <= now() THEN COALESCE(sum(r.points), 0)::int END AS votes,
       to_char(s.results_at AT TIME ZONE 'America/Maceio', 'YYYY-MM-DD"T"HH24:MI') AS results_at_local
-    FROM seasons s LEFT JOIN categories c ON c.season_id=s.id LEFT JOIN nominees n ON n.category_id=c.id
+    FROM seasons s LEFT JOIN categories c ON c.season_id=s.id LEFT JOIN nominees n ON n.category_id=c.id LEFT JOIN nominee_scores r ON r.id=n.id
     GROUP BY s.id ORDER BY s.active DESC, s.created_at DESC`);
   return (
     <section aria-label="Temporadas">

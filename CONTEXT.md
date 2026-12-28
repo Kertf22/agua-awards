@@ -16,3 +16,10 @@ Com `npm run sandbox:dev`, somente novos pedidos da conta conectada e de partici
 ## Validação
 
 Cada suíte (`node scripts/test-participation.mjs` e `bun scripts/test-dev-whatsapp.mjs`) cria e encerra um PostgreSQL temporário usando socket local (requer `initdb` e `pg_ctl` no PATH). Não usa `DATABASE_URL`. `cd bot && npm run verify` cobre os cenários da sandbox. O site usa `db/schema.sql` na inicialização do banco; confira nomes conflitantes antes de implantar. Contas legadas sem telefone devem conservar a sessão até completar o cadastro.
+
+
+## Votação por pódio
+
+Cada participante distribui até três medalhas por categoria (ouro 3, prata 2, bronze 1). Desempate por ouros e depois pratas. Empate persistente divide posição. O Wrapped anuncia apenas posições pontuadas, do bronze ao ouro.
+
+Na inicialização do schema, a temporada ativa passa a usar `podium_votes` e começa sem medalhas. As estrelas em `user_votes` e os totais antigos em `nominees.votes` permanecem guardados. Consulte `nominee_scores` para o placar. Temporadas arquivadas anteriores conservam os totais antigos. Inicialize o site antes de atualizar o bot, que lê o schema existente. Valide com `bun scripts/test-podium.mjs` em PostgreSQL temporário.

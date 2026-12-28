@@ -71,8 +71,8 @@ function createServer(write: boolean) {
     return result({
       resultsVisible,
       resultsAt,
-      rankings: ranked.map(({ id, categoryId, title, votes }, index) => ({
-        position: index + 1, id, categoryId, title, points: votes,
+      rankings: ranked.map(({ id, categoryId, title, votes, position }) => ({
+        position, id, categoryId, title, points: votes,
       })),
     });
   });

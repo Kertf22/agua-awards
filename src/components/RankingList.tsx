@@ -53,7 +53,7 @@ export function RankingList({
                   i < 3 ? "text-water" : "text-faded"
                 }`}
               />
-              {String(i + 1).padStart(2, "0")}
+              {String(nominee.position ?? i + 1).padStart(2, "0")}
             </span>
             {nominee.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element

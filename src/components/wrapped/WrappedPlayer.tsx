@@ -99,7 +99,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
 
   // Each category has its own track from its title card to the reveal, where a fanfare takes over.
   const round = Math.max(slides.slice(0, index + 1).filter((s) => s.kind === "category").length - 1, 0);
-  const fanfare = Boolean(reveal && revealed);
+  const fanfare = Boolean(reveal?.position === 1 && revealed);
   const track = videoUrl || !soundtrack ? undefined
     : slide.kind === "intro" ? soundtrack.intro
     : slide.kind === "outro" ? soundtrack.outro
@@ -449,12 +449,12 @@ function SlideView({ slide, tileDelays, gridAt, onRestart }: {
       const [first] = slide.winners;
       return (
         <div className={styles.center}>
-          {first && <Confetti />}
-          <p className={`${styles.kicker} ${styles.suspense}`}>E o Água Award de {slide.name} vai para…</p>
+          {first && slide.position === 1 && <Confetti />}
+          <p className={`${styles.kicker} ${styles.suspense}`}>{slide.position === 1 ? `E o Água Award de ${slide.name} vai para…` : `${slide.name} · ${slide.position}º lugar…`}</p>
           {first ? (
             <div className={styles.reveal}>
               <span className={styles.rays} aria-hidden />
-              <p className={styles.kicker}>{slide.winners.length > 1 ? "Empate! Vencedores" : `${slide.emoji} Vencedor`}</p>
+              <p className={styles.kicker}>{slide.emoji} {slide.position}º lugar{slide.winners.length > 1 && " · Empate"}</p>
               <div className={`${styles.winners} ${slide.winners.length > 1 ? styles.tie : ""}`} style={tieGrid(slide.winners.length)}>
                 {slide.winners.map((w) => (
                   <div key={w.id} className={styles.winner}>
@@ -468,11 +468,6 @@ function SlideView({ slide, tileDelays, gridAt, onRestart }: {
                 ))}
               </div>
               <p className={styles.points}>{first.votes} {first.votes === 1 ? "ponto" : "pontos"}</p>
-              {slide.runnersUp.length > 0 && (
-                <p className={styles.runners}>
-                  {slide.runnersUp.map((r, i) => <span key={r.id}>{slide.winners.length + i + 1}º {r.title} · {r.votes}</span>)}
-                </p>
-              )}
             </div>
           ) : (
             <div className={styles.reveal}>

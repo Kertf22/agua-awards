@@ -41,6 +41,7 @@ export default async function RankingPage() {
               {totalVotes} {totalVotes === 1 ? "ponto" : "pontos"}
             </span>
           </p>
+          <p className="text-sm text-faded">Em caso de empate, vence quem recebeu mais ouros e depois mais pratas. Se o empate persistir, a posição é compartilhada.</p>
         </div>
       </section>
 
@@ -68,7 +69,7 @@ export default async function RankingPage() {
           {db.categories.map((category) => {
             const top3 = rankNominees(
               db.nominees.filter((n) => n.categoryId === category.id),
-            ).slice(0, 3);
+            ).filter(n => n.position <= 3 && n.votes > 0);
             return (
               <article
                 key={category.id}
@@ -92,7 +93,7 @@ export default async function RankingPage() {
                   </Link>
                 </div>
                 <div className="mt-4">
-                  <RankingList nominees={top3} />
+                  {top3.length ? <RankingList nominees={top3} /> : <p className="text-sm text-faded">Nenhuma indicação pontuou.</p>}
                 </div>
               </article>
             );

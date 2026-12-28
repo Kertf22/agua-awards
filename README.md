@@ -18,9 +18,9 @@ Abra http://localhost:3000
 - **Categorias** — ex.: Frase do Ano, Pessoa do Ano, Melhor Figurinha
   (`/`, clique numa categoria)
 - **Votação** — na página da categoria, em cada indicação. Vale
-  **uma nota de 1 a 5 para cada indicação** por pessoa; a nota pode ser alterada. O ranking soma os pontos.
+  **um pódio por pessoa e categoria**. Ouro vale 3 pontos, prata 2 e bronze 1. Cada medalha é opcional e pode ser usada uma vez. Escolher uma medalha ocupada substitui o indicado ou troca as posições se ambos já estiverem no pódio.
 - **Ranking**
-  - Por categoria: na lateral da página da categoria, ordenado por pontos.
+  - Por categoria, em ordem de pontos, ouros e pratas. Empates completos dividem posição (ex. 1º, 1º, 3º).
   - Geral: `/ranking` — todas as indicações + pódio (top 3) de cada categoria.
 - **Enviar indicação** — `/enviar`: informe um nome ou uma frase. Se quiser incluir uma imagem, envie o **arquivo** (`.webp` do
   WhatsApp, `.gif`, `.png`, `.jpg`, `.svg`, `.avif`; máx. 4 MB) para o UploadThing. Configure `UPLOADTHING_TOKEN` em `.env.local` e no ambiente de produção.
@@ -75,7 +75,7 @@ abertas e valide cada ambiente com uma conexão nova, sem registrar as URLs.
 ```text
 src/lib/db.ts      pool pg + inicialização + queries (voto em transação)
 src/lib/seed.ts    exemplos de categorias e figurinhas (não carregados automaticamente)
-src/lib/votes.ts   notas por indicação
+src/lib/votes.ts   medalhas pessoais por indicação
 src/app/actions.ts Server Actions: votar, enviar indicação, criar categoria
 db/schema.sql      schema de referência (categories, nominees)
 scripts/check-db.mjs  verificação rápida da conexão
