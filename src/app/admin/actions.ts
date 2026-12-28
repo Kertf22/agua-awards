@@ -1,5 +1,5 @@
 "use server";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { currentUser } from "@/lib/user";
 import { isDevParticipantDatabase } from "@/lib/dev-database";
 import { cleanCategoryName, participationError } from "@/lib/participation";
@@ -11,14 +11,11 @@ import { ensureDatabase, getPool, slugify } from "@/lib/db";
 function field(data: FormData, key: string) { return String(data.get(key) ?? "").trim(); }
 export async function login(data: FormData) {
   const user = field(data, "username");
-  const supplied = Buffer.from(field(data, "password"));
-  const expected = Buffer.from(process.env.ADMIN_PASSWORD?.trim() ?? "");
   const section = field(data, "secao");
   const tab = section === "temporadas" || (section === "participantes" && isDevParticipantDatabase()) ? section : null;
-  if (!expected.length || user !== "admin" || supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+  if (!(await startAdminSession(user, field(data, "password")))) {
     redirect(tab ? `/admin?erro=login&secao=${tab}` : "/admin?erro=login");
   }
-  await startAdminSession();
   redirect(tab ? `/admin?secao=${tab}` : "/admin");
 }
 export async function logout() { await endAdminSession(); redirect("/admin"); }
