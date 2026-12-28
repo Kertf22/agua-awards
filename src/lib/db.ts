@@ -33,7 +33,9 @@ type NomineeRow = {
   said_by: string | null;
   image_url: string;
   kind: NomineeKind;
-  votes: number;
+  points: number;
+  gold: number;
+  silver: number;
   created_at: Date;
 };
 
@@ -111,7 +113,9 @@ function toNominee(row: NomineeRow): Nominee {
     saidBy: row.said_by ?? undefined,
     imageUrl: row.image_url,
     kind: row.kind,
-    votes: row.votes,
+    votes: row.points,
+    gold: row.gold,
+    silver: row.silver,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -160,20 +164,20 @@ async function readActiveSeason(pool: Pick<PoolClient, "query">, revealVotes = f
     "SELECT * FROM categories WHERE season_id = $1 ORDER BY created_at ASC, slug ASC", [season?.id],
   );
   const nominees = await pool.query<NomineeRow>(
-    "SELECT * FROM nominees WHERE category_id IN (SELECT id FROM categories WHERE season_id = $1) ORDER BY created_at ASC, title ASC", [season?.id],
+    "SELECT n.*, r.points, r.gold, r.silver FROM nominees n JOIN nominee_scores r USING(id) WHERE category_id IN (SELECT id FROM categories WHERE season_id = $1) ORDER BY created_at ASC, title ASC", [season?.id],
   );
   return {
     resultsAt: season?.results_at ?? null,
     resultsVisible,
     categories: categories.rows.map(toCategory),
-    nominees: nominees.rows.map(row => toNominee(resultsVisible || revealVotes ? row : { ...row, votes: 0 })),
+    nominees: nominees.rows.map(row => toNominee(resultsVisible || revealVotes ? row : { ...row, points: 0, gold: 0, silver: 0 })),
   };
 }
 
 export async function getNomineeById(id: string): Promise<Nominee | null> {
   await ensureDatabase();
   const { rows } = await getPool().query<NomineeRow>(
-    "SELECT * FROM nominees WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active))",
+    "SELECT n.*, r.points, r.gold, r.silver FROM nominees n JOIN nominee_scores r USING(id) WHERE id = $1 AND category_id IN (SELECT id FROM categories WHERE season_id = (SELECT id FROM seasons WHERE active))",
     [id],
   );
   return rows[0] ? toNominee(rows[0]) : null;
@@ -247,11 +251,23 @@ export async function applyVote(nomineeId: string, userId: string, score: number
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
     const { rows } = await client.query<{ category_id: string }>(
-      "SELECT category_id FROM nominees WHERE id=$1 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active)) FOR UPDATE", [nomineeId]);
+      "SELECT n.category_id FROM nominees n JOIN categories c ON c.id=n.category_id JOIN seasons s ON s.id=c.season_id WHERE n.id=$1 AND s.active AND s.podium FOR SHARE OF s, n", [nomineeId]);
     if (!rows[0]) { await client.query("ROLLBACK"); return "missing"; }
-    const previous = await client.query<{ score: number }>("SELECT score FROM user_votes WHERE user_id=$1 AND nominee_id=$2", [userId, nomineeId]);
-    await client.query("INSERT INTO user_votes (user_id, category_id, nominee_id, score) VALUES ($1,$2,$3,$4) ON CONFLICT (user_id, nominee_id) DO UPDATE SET score=EXCLUDED.score", [userId, rows[0].category_id, nomineeId, score]);
-    await client.query("UPDATE nominees SET votes=votes+$2 WHERE id=$1", [nomineeId, score - (previous.rows[0]?.score ?? 0)]);
+    // Remove both slots before reinserting so neither unique key is violated mid-swap.
+    const categoryId = rows[0].category_id;
+    const { rows: displaced } = await client.query<{ nominee_id: string; score: number }>(
+      `DELETE FROM podium_votes WHERE user_id=$1 AND category_id=$2
+       AND (nominee_id=$3 OR score=$4) RETURNING nominee_id, score`,
+      [userId, categoryId, nomineeId, score],
+    );
+    const previous = displaced.find(v => v.nominee_id === nomineeId);
+    const other = displaced.find(v => v.nominee_id !== nomineeId);
+    const assign = (id: string, points: number) => client.query(
+      "INSERT INTO podium_votes(user_id,category_id,nominee_id,score) VALUES ($1,$2,$3,$4)",
+      [userId, categoryId, id, points],
+    );
+    if (score) await assign(nomineeId, score);
+    if (previous && other) await assign(other.nominee_id, previous.score);
     await client.query("COMMIT");
     return "ok";
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
@@ -287,11 +303,17 @@ export function detectKind(imageUrl: string): "gif" | "image" {
   }
 }
 
-/** Ordena por votos (desempate: mais antiga primeiro). Não muta o array. */
-export function rankNominees<T extends { votes: number; createdAt: string }>(
-  nominees: T[],
-): T[] {
-  return [...nominees].sort(
-    (a, b) => b.votes - a.votes || a.createdAt.localeCompare(b.createdAt),
-  );
+type Standing = Pick<Nominee, "votes" | "gold" | "silver" | "createdAt">;
+
+function compareScores(a: Standing, b: Standing) {
+  return b.votes - a.votes || (b.gold ?? 0) - (a.gold ?? 0) || (b.silver ?? 0) - (a.silver ?? 0);
+}
+
+export function rankNominees<T extends Standing>(nominees: T[]): (T & { position: number })[] {
+  const sorted = [...nominees].sort((a, b) => compareScores(a, b) || a.createdAt.localeCompare(b.createdAt));
+  let position = 0;
+  return sorted.map((entry, index) => {
+    if (!index || compareScores(sorted[index - 1], entry)) position = index + 1;
+    return { ...entry, position };
+  });
 }

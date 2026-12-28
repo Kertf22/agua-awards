@@ -19,12 +19,12 @@ try {
       `SELECT
          (SELECT COUNT(*) FROM categories) AS categories,
          (SELECT COUNT(*) FROM nominees) AS nominees,
-         (SELECT COALESCE(SUM(votes),0) FROM nominees) AS votes`,
+         (SELECT COALESCE(SUM(points),0) FROM nominee_scores) AS votes`,
     );
     console.log("Contagens:", counts.rows[0]);
 
     const leader = await pool.query(
-      `SELECT title, votes FROM nominees ORDER BY votes DESC, created_at ASC LIMIT 1`,
+      `SELECT title, points AS votes FROM nominees JOIN nominee_scores USING(id) ORDER BY points DESC, gold DESC, silver DESC, created_at ASC LIMIT 1`,
     );
     if (leader.rows[0]) console.log("Líder geral:", leader.rows[0]);
   }

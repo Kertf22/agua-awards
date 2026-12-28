@@ -57,7 +57,8 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
               const totalVotes = db.resultsVisible
                 ? nominees.reduce((total, nominee) => total + nominee.votes, 0)
                 : 0;
-              const hasVotes = nominees.some(n => votes[n.id]);
+              const podium = [3, 2, 1].map(points => nominees.find(n => votes[n.id] === points));
+              const chosen = podium.filter(Boolean).length;
               const count = nominees.length;
 
               return (
@@ -74,7 +75,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         )}
                       </span>
                       <span className="text-right text-xs text-water-dark">
-                        {hasVotes ? <span>✓<span className="max-sm:sr-only"> Avaliação registrada</span></span> : count === 0 ? "" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
+                        {chosen ? `${chosen}/${Math.min(3, count)} no pódio` : count === 0 ? "" : `${count} ${count === 1 ? "indicação" : "indicações"}`}
                       </span>
                       <span aria-hidden className="grid size-7 place-items-center bg-water/10 text-lg leading-none text-water-dark">
                         <span className="group-open/category:hidden">+</span>
@@ -83,17 +84,40 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                     </summary>
                     <CategoryPanel category={category}>
                       {entries.length ? (
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] sm:gap-4">
-                          {entries.map((nominee, index) => (
-                            <NomineeCard
-                              key={nominee.id}
-                              nominee={nominee}
-                              rank={db.resultsVisible ? index + 1 : undefined}
-                              score={votes[nominee.id] ?? 0}
-                              totalVotesInCategory={totalVotes}
-                            />
-                          ))}
-                        </div>
+                        <>
+                          <section aria-label="Seu pódio" className="rounded-lg bg-foam p-3 sm:p-4">
+                            <h4 className="font-bold">Seu pódio</h4>
+                            <p className="mt-1 text-sm">Escolha até três indicações. Toque numa medalha ocupada para substituí-la. Se as duas indicações já têm medalha, elas trocam de lugar.</p>
+                            <ol className="mt-3 grid gap-2 sm:grid-cols-3">
+                              {podium.map((entry, index) => (
+                                <li key={index} className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-2">
+                                  <span className="text-xl" aria-hidden>{["🥇", "🥈", "🥉"][index]}</span>
+                                  <div className="min-w-0">
+                                    <p className="text-xs text-faded">{index + 1}º lugar · {3 - index} {index === 2 ? "ponto" : "pontos"}</p>
+                                    {entry ? <a href={`#indicado-${entry.id}`} className="flex items-center gap-2 font-semibold text-water-dark">
+                                      {entry.imageUrl && (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={entry.imageUrl} alt="" className="size-9 rounded object-contain" />
+                                      )}
+                                      <span className="truncate underline underline-offset-2">{entry.title}</span>
+                                    </a> : <span className="text-sm text-faded">Livre</span>}
+                                  </div>
+                                </li>
+                              ))}
+                            </ol>
+                          </section>
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] sm:gap-4">
+                            {entries.map((nominee) => (
+                              <NomineeCard
+                                key={nominee.id}
+                                nominee={nominee}
+                                rank={nominee.position}
+                                score={votes[nominee.id] ?? 0}
+                                totalVotesInCategory={totalVotes}
+                              />
+                            ))}
+                          </div>
+                        </>
                       ) : (
                         <p className="px-3 text-sm text-faded sm:px-0">Nenhuma indicação nesta categoria.</p>
                       )}

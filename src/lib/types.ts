@@ -29,6 +29,9 @@ export type Nominee = {
   imageUrl: string;
   kind: NomineeKind;
   votes: number;
+  gold?: number;
+  silver?: number;
+  position?: number;
   createdAt: string;
 };
 
@@ -37,5 +40,5 @@ export type Database = {
   nominees: Nominee[];
 };
 
-/** Voto guardado no cookie: categoriaId -> nomineeId */
+/** Pódio pessoal: nomineeId -> pontos */
 export type VoteMap = Record<string, number>;

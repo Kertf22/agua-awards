@@ -21,7 +21,7 @@ export type WrappedSlide = SlideBase & (
   | { kind: "category"; emoji: string; name: string }
   | { kind: "nominees"; name: string; nominees: WrappedNominee[] }
   | {
-      kind: "winner"; name: string; emoji: string; winners: WrappedNominee[]; runnersUp: WrappedNominee[];
+      kind: "winner"; name: string; emoji: string; winners: WrappedNominee[]; position: number;
       /** Spoken after the drumroll, as the winner appears. */
       revealNarration?: string;
       revealAudioUrl?: string;
@@ -62,9 +62,6 @@ export function buildWrapped(categories: Category[], nominees: Nominee[]): Wrapp
     // Nominees are announced in submission order, so the order never hints at the winner.
     const entries = byCategory.get(category.id) ?? [];
     const ranked = rankNominees(entries);
-    const top = ranked[0].votes;
-    const winners = top > 0 ? ranked.filter((n) => n.votes === top) : [];
-    const runnersUp = ranked.filter((n) => !winners.includes(n)).slice(0, 2);
     const key = `categoria-${category.slug}`;
 
     slides.push(
@@ -85,25 +82,32 @@ export function buildWrapped(categories: Category[], nominees: Nominee[]): Wrapp
           ? `Os indicados são... ${entries.map((n) => `[long pause] ${n.title}.`).join(" ")}`
           : `Os indicados são: ${list(entries.map((n) => n.title))}.`,
       },
-      {
-        id: `${key}-vencedor`,
-        kind: "winner",
-        name: category.name,
-        emoji: category.emoji || "🏆",
-        winners: winners.map(toWrapped),
-        runnersUp: runnersUp.map(toWrapped),
-        narration: winners.length === 0
-          ? `Ninguém pontuou em ${category.name}. Fica para a próxima!`
-          : winners.length === 1
-            ? `[dramatic pause] E o Água Award de ${category.name} vai para...`
-            : `[dramatic pause] Em ${category.name}, temos um empate! O prêmio vai para...`,
-        revealNarration: winners.length === 0
-          ? undefined
-          : winners.length === 1
-            ? `${winners[0].title}! Com ${points(top)}.`
-            : `${list(winners.map((n) => n.title))}! Com ${points(top)} cada.`,
-      },
     );
+
+    for (const position of [3, 2, 1]) {
+      const winners = ranked.filter(n => n.position === position && n.votes > 0);
+      if (!winners.length && position !== 1) continue;
+      const place = position === 3 ? "terceiro" : "segundo";
+      const top = winners[0]?.votes;
+      slides.push({
+        id: `${key}-lugar-${position}`,
+        kind: "winner",
+        position,
+        name: category.name,
+        emoji: ["", "🥇", "🥈", "🥉"][position],
+        winners: winners.map(toWrapped),
+        narration: !winners.length
+          ? `Ninguém pontuou em ${category.name}. Fica para a próxima!`
+          : position !== 1
+            ? `[dramatic pause] Em ${place} lugar...`
+            : winners.length === 1
+              ? `[dramatic pause] E o Água Award de ${category.name} vai para...`
+              : `[dramatic pause] Em ${category.name}, temos um empate! O prêmio vai para...`,
+        revealNarration: top
+          ? `${list(winners.map(n => n.title))}! Com ${points(top)}${winners.length > 1 ? " cada" : ""}.`
+          : undefined,
+      });
+    }
   });
 
   slides.push({

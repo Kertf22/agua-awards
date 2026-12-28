@@ -21,8 +21,8 @@ export function NomineeCard({
       : 0;
 
   return (
-    <article
-      className={`group w-full min-w-0 overflow-hidden rounded-lg border bg-card sm:max-w-72 transition duration-300 ${
+    <article id={`indicado-${nominee.id}`}
+      className={`group scroll-mt-24 w-full min-w-0 overflow-hidden rounded-lg border bg-card sm:max-w-72 transition duration-300 ${
         voted
           ? "border-ink/15 sm:border-coral/60"
           : "border-ink/15 hover:border-ink/30"
@@ -41,7 +41,7 @@ export function NomineeCard({
         {voted ? (
           <span className="pointer-events-none absolute bottom-3 right-3 flex -rotate-2 items-center gap-1.5 rounded-full bg-coral px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-white">
             <Droplet className="size-3.5 text-white" />
-            Seu voto
+            Seu {4 - score}º lugar
           </span>
         ) : null}
       </div>

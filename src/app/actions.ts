@@ -92,21 +92,21 @@ async function nomineeImageDataUrlFromUpload(
 }
 
 /**
- * Registra uma nota por pessoa e indicação em uma transação.
+ * Zero remove a indicação do pódio.
  * Chamar via onClick a partir de um Client Component.
  */
 export async function voteForNominee(
   nomineeId: string,
   score: number,
 ): Promise<ActionResult> {
-  if (!Number.isInteger(score) || score < 1 || score > 5) return { ok: false, message: "Escolha uma nota de 1 a 5." };
+  if (!Number.isInteger(score) || score < 0 || score > 3) return { ok: false, message: "Posição inválida." };
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
   const applied = await applyVote(nomineeId, user.id, score);
   if (applied === "missing") return { ok: false, message: "Indicação não encontrada." };
   notifyChange();
 
-  return { ok: true, message: "Voto registrado!" };
+  return { ok: true, message: score ? "Pódio atualizado!" : "Voto removido." };
 }
 
 async function discardUpload(key: string) {

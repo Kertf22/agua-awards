@@ -138,3 +138,31 @@ CREATE TABLE IF NOT EXISTS wrapped_narrations (
 );
 -- Tempo de cada caractere da fala, para sincronizar a animação com a voz.
 ALTER TABLE wrapped_narrations ADD COLUMN IF NOT EXISTS alignment JSONB;
+
+-- Keep historical star ballots and totals intact. Only the active season switches.
+ALTER TABLE seasons ADD COLUMN IF NOT EXISTS podium boolean NOT NULL DEFAULT false;
+ALTER TABLE seasons ALTER COLUMN podium SET DEFAULT true;
+UPDATE seasons SET podium=true WHERE active AND NOT podium;
+
+CREATE UNIQUE INDEX IF NOT EXISTS nominees_id_category_idx ON nominees(id, category_id);
+CREATE TABLE IF NOT EXISTS podium_votes (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category_id text NOT NULL,
+  nominee_id text NOT NULL,
+  score int NOT NULL CHECK (score BETWEEN 1 AND 3),
+  PRIMARY KEY (user_id, nominee_id),
+  UNIQUE (user_id, category_id, score),
+  FOREIGN KEY (nominee_id, category_id) REFERENCES nominees(id, category_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS podium_nominee_idx ON podium_votes(nominee_id);
+
+CREATE OR REPLACE VIEW nominee_scores AS
+SELECT n.id, CASE WHEN s.podium THEN coalesce(v.points,0) ELSE n.votes END AS points,
+       coalesce(v.gold,0) AS gold, coalesce(v.silver,0) AS silver
+FROM nominees n JOIN categories c ON c.id=n.category_id JOIN seasons s ON s.id=c.season_id
+LEFT JOIN (
+  SELECT nominee_id, sum(score)::int AS points,
+         (count(*) FILTER (WHERE score=3))::int AS gold,
+         (count(*) FILTER (WHERE score=2))::int AS silver
+  FROM podium_votes GROUP BY nominee_id
+) v ON v.nominee_id=n.id;

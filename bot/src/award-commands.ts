@@ -67,11 +67,11 @@ Se o bot pedir confirmação, responda em até 2 minutos com *sim* para confirma
 }
 type AwardsClient = Awaited<ReturnType<typeof connectAwardsMcp>>;
 
-function formatList(title: string, rows: string[]) {
+function formatList(title: string, rows: string[], positions?: number[]) {
   if (!rows.length) return `${title}\nNenhum registro na temporada ativa.`;
   const lines = [title];
   for (const [index, row] of rows.entries()) {
-    const line = `${index + 1}. ${row.replace(/\s+/gu, " ").trim()}`;
+    const line = `${positions?.[index] ?? index + 1}. ${row.replace(/\s+/gu, " ").trim()}`;
     if (lines.join("\n").length + line.length > 3400) {
       lines.push(`… mais ${rows.length - index} registro(s).`);
       break;
@@ -96,7 +96,7 @@ export async function formatAwardQuery(command: AwardQuery, client: Pick<AwardsC
     case "ranking": {
       const result = await client.getRankings();
       if (!result.resultsVisible) return "🏆 O ranking desta temporada ainda não foi divulgado.";
-      return formatList("*Ranking da temporada*", result.rankings.map(row => `${row.title} — ${row.points} pts`));
+      return formatList("*Ranking da temporada*", result.rankings.map(row => `${row.title} — ${row.points} pts`), result.rankings.map(row => row.position));
     }
   }
 }
