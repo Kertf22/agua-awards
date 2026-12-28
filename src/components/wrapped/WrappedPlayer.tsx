@@ -365,6 +365,19 @@ function d(i: number) {
   return { "--i": i } as CSSProperties;
 }
 
+/** Grid for tied winners: columns grow with the tie so every winner fits on one screen. */
+function tieGrid(count: number): CSSProperties | undefined {
+  if (count < 2) return undefined;
+  const cols = count === 3 ? 3 : count <= 4 ? 2 : count <= 6 ? 3 : 4;
+  const colsNarrow = count <= 6 ? 2 : 3;
+  return {
+    "--cols": cols,
+    "--rows": Math.ceil(count / cols),
+    "--cols-narrow": colsNarrow,
+    "--rows-narrow": Math.ceil(count / colsNarrow),
+  } as CSSProperties;
+}
+
 function SlideView({ slide, tileDelays, gridAt, onRestart }: {
   slide: WrappedSlide;
   tileDelays: number[];
@@ -442,7 +455,7 @@ function SlideView({ slide, tileDelays, gridAt, onRestart }: {
             <div className={styles.reveal}>
               <span className={styles.rays} aria-hidden />
               <p className={styles.kicker}>{slide.winners.length > 1 ? "Empate! Vencedores" : `${slide.emoji} Vencedor`}</p>
-              <div className={styles.winners}>
+              <div className={`${styles.winners} ${slide.winners.length > 1 ? styles.tie : ""}`} style={tieGrid(slide.winners.length)}>
                 {slide.winners.map((w) => (
                   <div key={w.id} className={styles.winner}>
                     {w.imageUrl && (
