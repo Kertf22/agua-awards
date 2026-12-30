@@ -44,6 +44,27 @@ test("sandbox classifica somente pedidos novos; comandos diretos e outros grupos
   db.close();
 });
 
+test("diagnóstico oculta a frase e preserva a resposta local se a Luna falhar", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group);
+  const shapes: string[] = [];
+  const replies: string[] = [];
+  const message = "Não consegui separar categoria e legenda.";
+  const queue = createCommandQueue(db, group, undefined, async () => assert.fail(), undefined,
+    async () => ({ status: "rejected", message }), undefined, undefined, async shape => {
+      shapes.push(shape);
+      if (shapes.length > 1) throw new Error("timeout");
+      return { intent: "autor", tokens: 12 };
+    });
+  capture([1, 2].map(i => ({ key: { id: String(i), remoteJid: group }, messageTimestamp: Math.floor(Date.now()/1000),
+    message: { conversation: `!agua indicar ${i} "Texto secreto" Fulano` } })));
+  await queue.connect({ async verify() {}, async react() {}, async reply(_, __, text) { replies.push(text); } });
+  assert.deepEqual(shapes, ['formato: N "x x" x', 'formato: N "x x" x']);
+  assert.ok(replies.some(text => text.includes("autor entre aspas")));
+  assert.ok(replies.some(text => text.endsWith(message)));
+});
+
 test("limita o volume de IA por minuto e não bloqueia ping após falhas", async () => {
   const db = new DatabaseSync(":memory:");
   const capture = createGroupInbox(db, group);

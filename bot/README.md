@@ -1,11 +1,17 @@
 # Captura local do WhatsApp
 
+## Grupo principal em produção
+
+O listener lê apenas DATABASE_URL de `.env.production.local` na raiz e exige `neondb`. Aplique `db/production-whatsapp.sql` uma vez em transação após o esquema do site. Publique a rota autenticada `/api/whatsapp-media/[id]` para exibir mídias no site. Não há escrita de produção pelo MCP público.
+
+O ID configurado e o nome GRUPO DA FALTA d’ÁGUA são validados antes dos comandos. A cada conexão, o bot cadastra os membros com telefone confirmado e vincula as @menções aos nomes do site, sem substituir nomes existentes. O resumo mostra contas sincronizadas (`registered`), nomes pendentes (`pending`) e membros sem telefone confirmado (`unresolved`). Um nome pendente pode ser completado quando a pessoa enviar uma mensagem com nome de perfil. O bot nunca usa o número de um LID como telefone. Somente novos pedidos são processados. O cadastro automático não libera escrita: envie `!agua cadastro` no grupo principal para liberar categorias e indicações. Uma revogação continua valendo. O cadastro usa o nome do perfil e o telefone do WhatsApp (com nono dígito para celulares brasileiros antigos), sem alterar o perfil de uma conta existente. No site use o login normal com nome e telefone. Apenas a conta conectada altera permissões. Não há importação do Grupo teste.
+
 ## Atalhos do Rex
 
 Na raiz do projeto, com Rex, jq, Node e Bun disponíveis, escolha **um** modo:
 
 - `bun run bot:teste` — apenas Grupo teste, com Luna, escrita DEV, logs e métricas. Inicia o site em `127.0.0.1:3000` se necessário. O listener usa `npm run sandbox:dev -- --sandbox-only` para não capturar o grupo principal.
-- `bun run bot:principal` — apenas captura, logs e métricas do grupo principal, sem comandos, Luna ou escrita DEV.
+- `bun run bot:principal` — captura, comandos, Luna e gravação na temporada ativa de produção. Usa `npm run principal` em `bot/`. `npm start` continua sendo apenas captura.
 
 Para trocar de grupo, feche a aba do bot anterior. Os dois usam a mesma sessão. Se o site já estava aberto em outra aba, os logs dele continuam lá.
 
@@ -50,7 +56,7 @@ Em `bot/`, execute `npm run test:mcp` para validar autenticação e consultar a 
 
 Execute `npm run sandbox:luna` **no lugar de** `npm run sandbox`, nunca em paralelo. Requer o CLI `pi` no PATH autenticado no provedor `openai-codex`, com o modelo `gpt-6-luna` disponível. O nível de raciocínio é `low`, sem fallback. Em outro painel, `npm run monitor:only` mostra métricas locais do Grupo teste a cada dois segundos. Não abre uma conexão nova. A hora no painel indica a atualização do SQLite, não a saúde da conexão.
 
-Envie `!agua quais categorias temos este ano?` no Grupo teste ou digite a mesma linha no terminal do listener. Comandos diretos continuam locais. Apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
+Envie `!agua quais categorias temos este ano?` no Grupo teste ou digite a mesma linha no terminal do listener. Comandos diretos são processados localmente. Em indicações recusadas por formato, autor ou tipo incompatível, a Luna pode sugerir uma dica predefinida. Recebe apenas o motivo padronizado e a estrutura mascarada do comando, sem conteúdo, nomes ou histórico. Se falhar, a orientação local permanece. Para consultas, apenas pedidos novos de texto com prefixo `!agua` não reconhecidos localmente, de até 400 caracteres após o prefixo, são encaminhados à Luna. Não inclua dados sensíveis. A IA recebe apenas o pedido, sem acesso a ferramentas, histórico ou credenciais do MCP. Somente `categorias`, `indicacoes` e `ranking` disparam consultas; `desconhecido` recebe ajuda e ❌. A saída livre do modelo não é publicada.
 
 Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guarda a tentativa, a intenção validada, o tempo e o total de tokens informado pelo Pi (não é uma fatura). Se o modelo falhar, a fila registra a falha e continua. Para voltar a comandos diretos, encerre com Ctrl+C e rode `npm run sandbox`.
 
@@ -62,13 +68,21 @@ Limites: 6 classificações por minuto, 25 s por processo. `luna_requests` guard
 
 A conta conectada e participantes autorizados gravam em `testing`. Números e nomes exatos dispensam confirmação quando o conteúdo foi indicado explicitamente.
 
+- Envie `!agua remover`, escolha o número da lista (ou use `!agua remover 2`) e confirme com `sim` ou cancele com `não`. Cada etapa expira em 2 minutos. Só vale para indicações suas sem votos na temporada ativa.
+- Use `!agua criar texto Acontecimento do ano` para texto livre ou `!agua criar frase Frase do ano` para citações com autor. Sem aspas, o maior nome de categoria correspondente define o início da indicação. Exemplo: `!agua indicar acontecimento do ano A viagem surpresa`.
+- Use `!agua criar áudio Áudio do ano` e responda ao próprio áudio com `!agua indicar "Áudio do ano" "Título"`. O bot preserva Ogg Opus ou M4A de até 1 MB e gera uma capa com a forma de onda. GIFs enviados pelo WhatsApp como MP4 em loop são convertidos em WebP animado (até 12 s e 4 MB). As conversões exigem `ffmpeg` no PATH do bot.
+- `!agua editar` lista suas indicações. Use `!agua editar 1 "Novo título"` e confirme em até dois minutos. Para imagens e áudios, muda a legenda. Somente envios próprios pelo WhatsApp na temporada ativa e sem votos.
+- Categorias e indicações sem limite por criador. O admin pode alterar o tipo para novos envios sem apagar os anteriores.
+- Também funcionam `!água`, `! agua`, `!agua help`, `!agua link` e `!agua app`. Para criar sem emoji, vale `!agua criar imagem Figurinha do ano`.
+- Sem responder, use `!agua indicar "Frase do ano" "Hoje chego cedo!" "Ana"` ou `!agua indicar 1 "Hoje chego cedo! - Ana"`. Confira e responda `sim` ou `não`. Ao responder a uma frase, o texto extra continua sendo a legenda.
+- A menção também pode vir primeiro, como em `!agua indicar @Ana "Revelação do ano"`.
 - Consulte `!agua categorias`. O número corresponde à posição na lista atual da temporada. Use `!agua indicar 3` ou `!agua indicar 3 @Andresa "A própria lenda"`. Para uma categoria com nome numérico, use aspas.
 - Com nome parcial ou erro de digitação, por exemplo `!agua indicar "premio chico" @Andresa`, o bot sugere a categoria mais próxima.
-- Sem responder a uma mensagem, use `!agua indicar "Piores" "melhor áudio"`. O bot procura sua última foto ou figurinha dos cinco minutos anteriores. Mesmo respondendo diretamente, só pode indicar mídia que você enviou. Para texto, vale a última frase do grupo nesse intervalo. Para pessoas, mencione o contato ou responda à mensagem dele.
+- Sem responder a uma mensagem, use `!agua indicar "Piores" "melhor áudio"`. O bot procura sua última foto ou figurinha dos cinco minutos anteriores. Mesmo respondendo diretamente, só pode indicar mídia que você enviou. Para categorias de frase, vale a última frase do grupo nesse intervalo. Para pessoas, mencione o contato ou responda à mensagem dele.
 - Quando o bot deduz a categoria ou o conteúdo, pergunta uma vez. Envie apenas `sim` ou `não`, solto no grupo ou respondendo à pergunta do bot. Só vale a resposta do solicitante em até dois minutos. Sem resposta, a indicação expira em silêncio. Uma nova indicação substitui a anterior ainda sem resposta.
 - Use aspas retas ou curvas para o nome. Se faltar só a aspa final da legenda, o bot completa e pede confirmação. A forma antiga sem aspas continua aceita.
 
-- `!agua criar texto "Frase do ano"` ou `!agua criar imagem “Melhores fotos” 📷`. O emoji é opcional. Sem ele, a categoria recebe 🏆.
+- `!agua criar frase "Frase do ano"` ou `!agua criar imagem “Melhores fotos” 📷`. O emoji é opcional. Sem ele, a categoria recebe 🏆.
 - `!agua criar pessoa "Revelação do ano" ⭐`. Responda a uma mensagem da pessoa com `!agua indicar "Revelação do ano"` ou envie `!agua indicar "Revelação do ano" @pessoa` usando a lista de menções. O bot usa o nome observado no grupo e tenta obter a foto de perfil na gravação autorizada. Se a foto estiver indisponível, salva só o nome.
 - Para qualquer tipo, acrescente uma legenda opcional de até 280 caracteres entre aspas no fim. Exemplo ao responder a uma figurinha: `!agua indicar "premio chico bento" "andresa"`. A legenda não seleciona um contato.
 - Responda a uma frase capturada com `!agua indicar "Frase do ano"`.
@@ -120,7 +134,7 @@ Para diagnosticar uma tentativa ao vivo, compare os eventos `Grupo teste · paco
 
 Responda a uma mensagem que o bot já capturou com `!agua indicar "Frase do ano"`, ou selecione uma pessoa na lista de menções do WhatsApp e envie `!agua indicar "Nome da categoria" @pessoa`. Uma menção digitada como texto simples não identifica o participante. Para o teste sintético, digite `simular` no terminal do listener: serão enviados uma frase de teste e um comando citando essa frase.
 
-O bot recupera o original **somente no grupo de testes**, não usa o texto embutido da citação e consulta a lista de categorias via MCP. O bot aceita número, nome ou slug e pede confirmação para sugestões aproximadas ou ambíguas. A prévia mantém o autor da frase e a pessoa indicada quando aplicável. Nomes de exibição são informativos, não comprovam identidade. Se não houver nome disponível, usa um identificador parcial. O SQLite da sandbox armazena esses nomes e metadados de menções; esse fluxo não chama a Luna nem cria indicações no PostgreSQL.
+Na prévia, o bot consulta as categorias via MCP e prioriza o original do grupo. Se faltar o original, aceita texto embutido com referência e participante, pede confirmação e não usa a citação para dar acesso ou baixar mídia. O bot aceita número, nome ou slug e pede confirmação para sugestões aproximadas ou ambíguas. A prévia mantém o autor da frase e a pessoa indicada quando aplicável. Nomes de exibição são informativos, não comprovam identidade. Se não houver nome disponível, usa um identificador parcial. O SQLite da sandbox armazena esses nomes e metadados de menções; esse fluxo não chama a Luna nem cria indicações no PostgreSQL.
 
 👍 significa prévia completa, não cadastro. ❌ com `incomplete_preview` indica contexto insuficiente, categoria ausente ou ambígua, tipo incompatível ou arquivo indisponível.
 

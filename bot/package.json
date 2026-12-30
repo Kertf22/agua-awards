@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "principal": "node --env-file=.env src/whatsapp-listener.ts --production --luna",
     "start": "node --env-file-if-exists=.env src/whatsapp-listener.ts",
     "messages": "node --env-file-if-exists=.env src/view-messages.ts",
     "sandbox": "node --env-file=.env --env-file=.env.test src/whatsapp-listener.ts --sandbox",

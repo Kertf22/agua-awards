@@ -28,8 +28,6 @@ export function participationError(error: unknown) {
     case "categories_season_clean_name_idx":
     case "categories_season_slug_idx": return "Já existe uma categoria com esse nome nesta temporada.";
     case "category_clean_name_required": return "O nome deve conter letras ou números.";
-    case "category_creator_limit": return "Você já criou 3 categorias nesta temporada.";
-    case "nominee_creator_limit": return "Você já enviou 3 indicações nesta categoria.";
     case "participant_required": return "Complete seu cadastro com nome e telefone.";
     default: return null;
   }

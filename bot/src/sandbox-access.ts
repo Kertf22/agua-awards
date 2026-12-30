@@ -1,5 +1,10 @@
+import { commandText } from "./command-text.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { DevSubmissionResult } from "../../src/lib/dev-submission.ts";
+
+export function isRemovalRequest(text: unknown) {
+  return typeof text === "string" && /^!agua\s+remover(?:\s|$)/iu.test(text.trim());
+}
 
 export function isAccessRequest(text: unknown) {
   return typeof text === "string" && /^!agua\s+(?:acesso|autorizar|revogar)(?:\s|$)/iu.test(text.trim());
@@ -31,7 +36,7 @@ export function createActorCapture(db: DatabaseSync, group: string) {
 }
 
 type Profile = { phone: string; name: string };
-type WriteResult = DevSubmissionResult | { status: "pending"; message: string };
+type WriteResult = DevSubmissionResult | { status: "pending"; message: string; preview?: string };
 type Decision = WriteResult | { status: "preview" } | { status: "access"; message: string };
 
 /** Only explicit replies to a captured registration can change access. Audit and grant commit together. */
@@ -47,22 +52,22 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
     ON m.group_id=a.group_id AND m.whatsapp_message_id=a.message_id
     WHERE r.group_id=? AND r.message_id=? AND r.registered=1 AND m.from_me=0`);
 
-  return async function run(id: string, write: (profile: Profile, text: string) => Promise<WriteResult>): Promise<Decision> {
-    const row = db.prepare(`SELECT c.id, c.command, m.content, m.from_me, m.quoted_message_id, m.sent_at_seconds,
+  return async function run(id: string, write: (profile: Profile, text: string, managementSender?: string, editing?: boolean) => Promise<WriteResult>): Promise<Decision> {
+    const row = db.prepare(`SELECT c.id, c.command, m.sender_id, m.content, m.from_me, m.quoted_message_id, m.sent_at_seconds,
       a.actor_id, p.phone, p.name, g.owner_id, g.granted_at, previous.outcome
       FROM commands c JOIN messages m ON m.group_id=c.group_id AND m.whatsapp_message_id=c.message_id
       LEFT JOIN sandbox_command_actors a ON a.group_id=c.group_id AND a.message_id=c.message_id
       LEFT JOIN sandbox_participants p ON p.group_id=c.group_id AND p.actor_id=a.actor_id
       LEFT JOIN sandbox_grants g ON g.actor_id=a.actor_id AND g.grant_id=a.grant_id
       LEFT JOIN sandbox_audit previous ON previous.command_id=c.id
-      WHERE c.group_id=? AND c.message_id=? AND c.command IN ('dev_write','dev_access')`).get(group, id);
+      WHERE c.group_id=? AND c.message_id=? AND c.command IN ('dev_write','dev_access','dev_remove','dev_edit')`).get(group, id);
     if (!row || typeof row.content !== "string") throw new Error("Comando DEV ausente");
     const owner = ownerProfile();
     const ownerId = owner && ownerKey.get(group, owner.phone)?.actor_id;
     const isOwner = Boolean(ownerId && row.from_me && row.actor_id === ownerId);
     const allowed = isOwner || Boolean(ownerId && !row.from_me && row.actor_id !== ownerId && row.owner_id === ownerId &&
       Number(row.sent_at_seconds) >= Number(row.granted_at));
-    const text = row.content.trim();
+    const text = commandText(row.content);
     if (row.command === "dev_access") {
       const action = /^!agua\s+(acesso|autorizar|revogar)$/iu.exec(text)?.[1].toLowerCase();
       const deny = (message: string): Decision => {
@@ -72,7 +77,7 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
       if (!action) return deny("Use !agua acesso, !agua autorizar ou !agua revogar, sem informar telefones.");
       if (action === "acesso") {
         audit.run(row.id, row.actor_id, null, action, allowed ? "allowed" : "preview");
-        return { status: "access", message: isOwner ? "Você administra o acesso no Grupo teste."
+        return { status: "access", message: isOwner ? "Você administra o acesso neste grupo."
           : allowed ? "Você pode cadastrar e consultar categorias e indicações."
           : db.prepare("SELECT 1 FROM sandbox_audit WHERE target_id=? AND outcome='revoked'").get(row.actor_id)
             ? "Seus envios estão suspensos. Você pode consultar e fazer prévias. Fale com a organização."
@@ -102,9 +107,9 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
         db.exec("ROLLBACK");
         throw error;
       }
-      return { status: "access", message: action === "autorizar" ? "Escrita liberada para novos pedidos em DEV." : "Acesso limitado a consultas e prévias." };
+      return { status: "access", message: action === "autorizar" ? "Permissão liberada para novos envios." : "Acesso limitado a consultas e prévias." };
     }
-    const operation = /^!agua\s+(?:cria|criar|crie)\b/iu.test(text) ? "create_category" : "create_nominee";
+    const operation = row.command === "dev_edit" ? "edit_nominee" : row.command === "dev_remove" ? "remove_nominee" : /^!agua\s+(?:cria|criar|crie)\b/iu.test(text) ? "create_category" : "create_nominee";
     const record = (outcome: string) => audit.run(row.id, row.actor_id, null, operation, outcome);
     if (!allowed || typeof row.phone !== "string" || typeof row.name !== "string") {
       if (operation === "create_nominee" && !row.from_me) {
@@ -116,7 +121,8 @@ export function createSandboxAccess(db: DatabaseSync, group: string, ownerProfil
     }
     record("started");
     try {
-      const result = await write({ phone: row.phone, name: row.name }, text);
+      const result = await write({ phone: row.phone, name: row.name }, text,
+        row.command === "dev_remove" || row.command === "dev_edit" ? (row.from_me ? "self" : String(row.sender_id ?? "")) : undefined, row.command === "dev_edit");
       record(result.status);
       return result;
     } catch (error) {

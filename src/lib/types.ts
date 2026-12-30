@@ -5,7 +5,14 @@ export type NomineeKind = "gif" | "image";
  */
 export const MAX_NOMINEE_IMAGE_UPLOAD_BYTES = 4 * 1024 * 1024;
 
-export type NomineeType = "text" | "image" | "person";
+export const nomineeTypes = ["text", "phrase", "image", "person", "audio"] as const;
+export type NomineeType = typeof nomineeTypes[number];
+export const nomineeLabels: Record<NomineeType, string> = {
+  text: "Texto livre", phrase: "Frase", image: "Imagem, figurinha ou GIF", person: "Pessoa", audio: "Áudio",
+};
+export function isNomineeType(value: string): value is NomineeType {
+  return Object.hasOwn(nomineeLabels, value);
+}
 
 export type Category = {
   id: string;

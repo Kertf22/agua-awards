@@ -1,10 +1,11 @@
+import { commandText } from "./command-text.ts";
 import type { StageMedia } from "./nomination-media.ts";
 import { initializeConfirmations } from "./nomination-confirmation.ts";
-import { isAccessRequest } from "./sandbox-access.ts";
+import { isAccessRequest, isRemovalRequest } from "./sandbox-access.ts";
 import { isCategoryRequest, type createDevWriter } from "./dev-whatsapp.ts";
 import { isParticipantRegistration } from "./participant-registration.ts";
 import { isNominationRequest, previewNomination } from "./nomination-preview.ts";
-import { lunaQuestion, type classifyLunaIntent } from "./luna-intent.ts";
+import { diagnoseNomination, lunaQuestion, type classifyLunaIntent } from "./luna-intent.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { WAMessageKey } from "baileys";
 import { formatAwardHelp, parseAwardCommand, queryAwards } from "./award-commands.ts";
@@ -12,14 +13,19 @@ import { formatAwardHelp, parseAwardCommand, queryAwards } from "./award-command
 type CommandTransport = {
   verify: () => Promise<void>;
   react: (key: WAMessageKey, emoji: "🤖" | "👍" | "❌") => Promise<void>;
-  reply: (key: WAMessageKey, original: string, text: string, source?: string) => Promise<void | string>;
+  reply: (key: WAMessageKey, original: string, text: string, source?: string, preview?: string) => Promise<void | string>;
 };
 
-function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean, devWrite: boolean) {
+function initializeCommands(db: DatabaseSync, group: string, enableLuna: boolean, devWrite: boolean, production: boolean) {
   const activatedAt = Math.floor(Date.now() / 1000);
+  db.function("is_bot_command", text => Number(typeof text === "string" && /^!agua\s/iu.test(commandText(text))));
   db.function("sandbox_group", () => group);
   db.function("award_command", (text, _own, sent) => {
+    if (typeof text === "string") text = commandText(text);
     const live = devWrite && typeof sent === "number" && sent >= activatedAt;
+    if (production && !live) return null;
+    if (typeof text === "string" && /^!agua\s+editar(?:\s|$)/iu.test(text)) return live ? "dev_edit" : "access_help";
+    if (isRemovalRequest(text)) return live ? "dev_remove" : "access_help";
     if (isAccessRequest(text)) return live ? "dev_access" : "access_help";
     // Pin the mode on insertion. Restarting in DEV must not publish queued previews.
     if (isCategoryRequest(text) || isNominationRequest(text)) {
@@ -76,9 +82,13 @@ const MAX_CONCURRENT_COMMANDS = 3;
 /** Share one connection. Never automatically resend a possibly delivered reply. */
 export function createCommandQueue(
   db: DatabaseSync, group: string, query = queryAwards, classify?: typeof classifyLunaIntent,
-  stageMedia?: StageMedia, devWriter?: ReturnType<typeof createDevWriter>, syncRegistration?: () => Promise<void>,
+  stageMedia?: StageMedia, devWriter?: ReturnType<typeof createDevWriter>, syncRegistration?: (id: string) => Promise<void>,
+  productionCategories?: Parameters<typeof previewNomination>[3],
+  diagnose = diagnoseNomination,
 ) {
-  initializeCommands(db, group, Boolean(classify), Boolean(devWriter));
+  const production = Boolean(productionCategories);
+  const prefix = production ? "" : "🧪 DEV · ";
+  initializeCommands(db, group, Boolean(classify), Boolean(devWriter), production);
   const access = () => db.prepare(`SELECT
       (s.owner_id=a.actor_id OR g.grant_id IS NOT NULL) AS allowed,
       EXISTS(SELECT 1 FROM sandbox_audit h WHERE h.target_id=a.actor_id AND h.outcome IN ('granted','revoked')) AS decided
@@ -89,6 +99,29 @@ export function createCommandQueue(
   const reserve = db.prepare("INSERT INTO luna_requests(command_id) VALUES (?)");
   const record = db.prepare("UPDATE luna_requests SET elapsed_ms=?, tokens=?, intent=? WHERE command_id=?");
   const previous = db.prepare("SELECT intent FROM luna_requests WHERE command_id=?");
+
+  async function diagnosisHint(id: number, text: string, message: string) {
+    if (!classify || !isNominationRequest(text) || previous.get(id) || Number(recent.get()?.n) >= 6) return "";
+    const reason = message.startsWith("Não consegui separar") || message.startsWith("Faltou fechar") ? "formato"
+      : message.includes("não aceita autor separado") || message.includes("é uma categoria de pessoa") || message.startsWith("Texto livre usa") ? "tipo"
+      : message.startsWith("Para informar o autor") ? "resposta" : null;
+    if (!reason) return "";
+    const shape = text.trim().replace(/^\S+\s+\S+\s*/u, "").replace(/[^"“”\s]+/gu, word =>
+      word.startsWith("@") ? "@" : /^\d+$/u.test(word) ? "N" : "x").replace(/\s+/gu, " ").slice(0, 120);
+    reserve.run(id);
+    const start = Date.now();
+    try {
+      const result = await diagnose(`${reason}: ${shape}`);
+      record.run(Date.now() - start, result.tokens, result.intent, id);
+      if (reason === "formato" && result.intent === "autor") return '\nPara uma frase, coloque o autor entre aspas: !agua indicar 1 "Frase" "Autor".';
+      if (reason === "formato" && result.intent === "aspas") return "\nConfira se cada campo tem aspas de abertura e fechamento.";
+      if (reason === "tipo" && result.intent === "tipo") return "\nEm !agua categorias, procure o tipo Frase ao lado do nome.";
+      if (reason === "resposta" && result.intent === "resposta") return "\nSe estiver respondendo à frase original, informe só a categoria.";
+    } catch {
+      record.run(Date.now() - start, null, null, id);
+    }
+    return "";
+  }
 
   async function resolveIntent(id: number, text: string) {
     if (isParticipantRegistration(text)) return "register";
@@ -135,7 +168,7 @@ export function createCommandQueue(
       const job = next.get(group);
       if (!job) return;
       // Access changes and category creation affect the meaning of subsequent commands.
-      const barrier = job.command === "dev_access" ||
+      const barrier = job.command === "dev_access" || job.command === "dev_remove" || job.command === "dev_edit" ||
         (job.command === "dev_write" && isCategoryRequest(job.content));
       if (barrier && active) return;
       if (!claim.run(job.id).changes) continue;
@@ -162,34 +195,41 @@ export function createCommandQueue(
             continue;
           }
           stage = "classification";
-          const command = job.command === "preview" || job.command === "dev_write" || job.command === "dev_access" ||
+          const command = job.command === "dev_remove" || job.command === "dev_edit" || job.command === "preview" || job.command === "dev_write" || job.command === "dev_access" ||
             job.command === "access_help" || job.command === "category_help"
             ? job.command : await resolveIntent(Number(job.id), String(job.content)).catch(() => "classification_failed" as const);
           stage = "reaction";
           if (command !== "ping") {
             stage = "query";
             let response: string;
+            let imagePreview: string | undefined;
             const previewReply = async () => {
-              const preview = await previewNomination(db, group, key.id, undefined, stageMedia);
+              const preview = await previewNomination(db, group, key.id, productionCategories, stageMedia);
               if (!preview.valid && !("pending" in preview && preview.pending)) failure = "incomplete_preview";
               return preview.text;
             };
-            if ((command === "dev_write" || command === "dev_access") && devWriter) {
+            if ((command === "dev_remove" || command === "dev_edit" || command === "dev_write" || command === "dev_access") && devWriter) {
               stage = command;
               try {
                 const result = await devWriter(key.id);
-                response = result.status === "preview" ? await previewReply() : `🧪 DEV · ${result.message}`;
-                if (result.status === "rejected") failure = "dev_rejected";
+                if ("preview" in result) imagePreview = result.preview;
+                response = result.status === "preview" ? await previewReply() : prefix + result.message;
+                if (result.status === "rejected") {
+                  failure = "dev_rejected";
+                  response += await diagnosisHint(Number(job.id), String(job.content), result.message).catch(() => "");
+                }
               } catch {
                 failure = "dev_uncertain";
-                response = command === "dev_access" ? "🧪 DEV · Não consegui confirmar a permissão. Consulte !agua acesso."
-                  : `🧪 DEV · Não consegui confirmar se o cadastro foi salvo. Confira ${isCategoryRequest(job.content) ? "!agua categorias" : "!agua indicacoes"} antes de repetir.`;
+                response = command === "dev_access" ? prefix + "Não consegui confirmar a permissão. Consulte !agua acesso."
+                  : command === "dev_edit" ? prefix + "Não consegui confirmar a edição. Confira !agua indicacoes."
+                  : command === "dev_remove" ? prefix + "Não consegui confirmar a remoção. Confira !agua indicacoes."
+                  : `${prefix}Não consegui confirmar se o cadastro foi salvo. Confira ${isCategoryRequest(job.content) ? "!agua categorias" : "!agua indicacoes"} antes de repetir.`;
               }
-            } else if (command === "category_help" || command === "dev_write" || command === "dev_access" || command === "access_help") {
+            } else if (command === "category_help" || command === "dev_edit" || command === "dev_remove" || command === "dev_write" || command === "dev_access" || command === "access_help") {
               response = "Cadastros e permissões exigem uma nova mensagem com o modo DEV ativo.";
               failure = "dev_disabled";
             } else if (command === "comandos") {
-              response = formatAwardHelp(Boolean(devWriter), Boolean(classify));
+              response = formatAwardHelp(Boolean(devWriter), Boolean(classify), production);
             } else if (command === "site") {
               response = "https://agua-awards.vercel.app";
             } else if (command === "register") {
@@ -200,15 +240,17 @@ export function createCommandQueue(
               else if (devWriter && syncRegistration) {
                 const status = access();
                 let participant = status.get(group, key.id);
-                if (participant && !participant.allowed && !participant.decided) {
+                if (participant && (production ? participant.allowed || !participant.decided : !participant.allowed && !participant.decided)) {
                   try {
-                    await syncRegistration();
+                    await syncRegistration(key.id);
                   } catch {
                     failure = "registration_sync";
                   }
                   participant = status.get(group, key.id);
                 }
-                if (participant?.allowed) {
+                if (production && failure === "registration_sync") {
+                  response = "Não consegui confirmar o cadastro no site. Tente !agua cadastro novamente.";
+                } else if (participant?.allowed) {
                   failure = null;
                   response = "Cadastro confirmado! Você já pode consultar e criar categorias e indicações. Use !agua site para acessar o app.";
                 } else if (participant?.decided) {
@@ -243,7 +285,7 @@ export function createCommandQueue(
             markReply.run(job.id);
             replyStarted = true;
             const proposal = db.prepare("SELECT source FROM nomination_choices WHERE group_id=? AND original=?").get(group, key.id);
-            const prompt = await channel.reply(key, String(job.content), response, typeof proposal?.source === "string" ? proposal.source : undefined);
+            const prompt = await channel.reply(key, String(job.content), response, typeof proposal?.source === "string" ? proposal.source : undefined, imagePreview);
             if (proposal) db.prepare("UPDATE nomination_choices SET opened=unixepoch(),prompt=? WHERE group_id=? AND original=?").run(prompt || null, group, key.id);
             stage = "final_reaction";
           }

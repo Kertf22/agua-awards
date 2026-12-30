@@ -1,4 +1,5 @@
 "use client";
+import { nomineeLabels, nomineeTypes } from "@/lib/types";
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -76,7 +77,6 @@ export function SubmitNomineeForm({
 
   return (
     <form ref={formRef} onSubmit={onSubmit} className="space-y-4">
-      <p className="text-sm text-faded">Você pode enviar até 3 indicações por categoria.</p>
       {categories.length === 1 ? (
         <input type="hidden" name="categoryId" value={categories[0].id} />
       ) : (
@@ -100,10 +100,13 @@ export function SubmitNomineeForm({
           </select>
         </div>
       )}
-      {selectedCategory && selectedCategory.nomineeType !== "image" && (
+      {selectedCategory?.nomineeType === "audio" && (
+        <p className="text-sm text-ink">Envie o áudio no grupo do WhatsApp. Responda ao áudio com <code>!agua indicar “{selectedCategory.name}” “Título”</code>.</p>
+      )}
+      {selectedCategory && selectedCategory.nomineeType !== "image" && selectedCategory.nomineeType !== "audio" && (
         <div className="space-y-4">
           <label htmlFor={id + "-title"} className={labelClass}>
-            {selectedCategory.nomineeType === "person" ? "Nome da pessoa *" : "Nome ou frase *"}
+            {selectedCategory.nomineeType === "person" ? "Nome da pessoa *" : selectedCategory.nomineeType === "phrase" ? "Frase *" : "Texto da indicação *"}
           </label>
           <input
             id={id + "-title"}
@@ -118,7 +121,7 @@ export function SubmitNomineeForm({
             <label className={labelClass}>Foto (opcional)
               <input type="file" name="stickerFile" accept="image/*" className={inputClass} />
             </label>
-          ) : <div>
+          ) : selectedCategory.nomineeType === "phrase" && <div>
             <label htmlFor={id + "-saidBy"} className={labelClass}>Dita por</label>
             <input
               id={id + "-saidBy"}
@@ -202,7 +205,7 @@ export function SubmitNomineeForm({
       ) : null}
       <button
         type="submit"
-        disabled={pending || !selectedCategory}
+        disabled={pending || !selectedCategory || selectedCategory.nomineeType === "audio"}
         className="flex w-full items-center justify-center gap-2 rounded-full bg-water-dark px-6 py-3 text-sm font-semibold text-foam transition hover:bg-water-dark disabled:cursor-not-allowed"
       >
         <Droplet className="size-4 text-aqua" />
@@ -236,7 +239,7 @@ export function CreateCategoryForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <p className="mb-4 text-sm text-faded">Até 3 categorias por pessoa nesta temporada. Espaços, acentos e pontuação não diferenciam nomes.</p>
+        <p className="mb-4 text-sm text-faded">Espaços, acentos e pontuação não diferenciam nomes.</p>
         <label htmlFor="catName" className={labelClass}>
           Nome da categoria *
         </label>
@@ -252,12 +255,13 @@ export function CreateCategoryForm() {
       </div>
       <div>
         <label htmlFor="catNomineeType" className={labelClass}>Tipo de indicação *</label>
-        <select id="catNomineeType" name="nomineeType" required defaultValue="" className={inputClass}>
+        <select id="catNomineeType" name="nomineeType" aria-describedby="catTypeHelp" required defaultValue="" className={inputClass}>
           <option value="" disabled>Escolha um tipo…</option>
-          <option value="text">Texto</option>
-          <option value="image">Imagem, figurinha ou GIF</option>
-          <option value="person">Pessoa</option>
+          {nomineeTypes.map(type => <option key={type} value={type}>{nomineeLabels[type]}</option>)}
         </select>
+        <p id="catTypeHelp" className="mt-1 text-xs text-faded">
+          Escolha <strong>Frase</strong> para informar quem disse a frase. <strong>Texto livre</strong> não tem esse campo.
+        </p>
       </div>
       <div>
         <label htmlFor="catEmoji" className={labelClass}>

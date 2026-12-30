@@ -9,7 +9,7 @@ case "${1:-}" in
     monitor=monitor:only
     ;;
   principal)
-    listener=(npm start)
+    listener=(npm run principal)
     monitor=monitor
     ;;
   *) echo 'Uso: bash scripts/whatsapp-rex.sh teste|principal' >&2; exit 2 ;;
@@ -23,7 +23,7 @@ done
 # Os dois modos compartilham as mesmas credenciais do WhatsApp.
 if running=$(pgrep -fl 'node .*src/whatsapp-listener[.]ts'); then
   tab=$(rex window ls --json | jq -r --arg title "$title" '[.windows[] | select(.label == $title)] | last | .window_id // empty')
-  if [[ -n "$tab" ]] && { [[ $1 == teste && $running == *--sandbox-only* ]] || [[ $1 == principal && $running != *--sandbox* && $running != *--groups* ]]; }; then
+  if [[ -n "$tab" ]] && { [[ $1 == teste && $running == *--sandbox-only* ]] || [[ $1 == principal && $running == *--production* ]]; }; then
     echo 'Bot já iniciado. Abrindo a aba existente.'
     exec rex focus "$tab"
   fi

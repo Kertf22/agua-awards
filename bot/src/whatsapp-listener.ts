@@ -2,7 +2,8 @@ import { createSandboxSync, summarizeSandboxBatch } from "./sandbox-sync.ts";
 import { lunaQuestion } from "./luna-intent.ts";
 import { parseAwardCommand } from "./award-commands.ts";
 import { createInterface } from "node:readline";
-import { createWhatsappSandbox } from "./whatsapp-sandbox.ts";
+import { connectProductionWhatsApp } from "./production-whatsapp.ts";
+import { createMainWorker, createWhatsappSandbox } from "./whatsapp-sandbox.ts";
 import { mkdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import makeWASocket, { proto, type BinaryNode, DisconnectReason, useMultiFileAuthState as loadSession } from "baileys";
@@ -25,18 +26,25 @@ const sandboxOnly = process.argv.includes("--sandbox-only");
 if (sandboxOnly && (!process.argv.includes("--sandbox") || listGroups)) {
   throw new Error("--sandbox-only exige --sandbox e não permite --groups.");
 }
-const capture = group && !sandboxOnly ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
+const production = process.argv.includes("--production");
+if (production && (listGroups || process.argv.includes("--sandbox") || process.argv.includes("--dev-write"))) {
+  throw new Error("Produção não pode ser combinada com sandbox, DEV ou listagem.");
+}
+const label = production ? "Grupo principal" : "Grupo teste";
+const capture = group && !sandboxOnly && !production ? createGroupInbox(new DatabaseSync("data/messages.sqlite"), group) : undefined;
 const enableLuna = process.argv.includes("--luna");
 const devWrite = process.argv.includes("--dev-write");
 if (devWrite && (!process.env.MCP_DEV_WRITE_TOKEN || !process.argv.includes("--sandbox"))) {
   throw new Error("Escrita DEV exige sandbox e MCP_DEV_WRITE_TOKEN.");
 }
-const sandbox = group && process.argv.includes("--sandbox")
+const sandbox = group && production
+  ? createMainWorker(new DatabaseSync("data/messages.sqlite"), group, await connectProductionWhatsApp())
+  : group && process.argv.includes("--sandbox")
   ? createWhatsappSandbox(new DatabaseSync("data/test-messages.sqlite"), group, process.env.WHATSAPP_TEST_GROUP_JID, enableLuna, devWrite)
   : undefined;
 let historyUntil = 0;
 let currentSocket: ReturnType<typeof makeWASocket> | undefined;
-if (sandbox && process.stdin.isTTY) {
+if (sandbox && !production && process.stdin.isTTY) {
   createInterface({ input: process.stdin, terminal: false }).on("line", async line => {
     const command = parseAwardCommand(`!agua ${line.trim()}`) ?? (enableLuna && lunaQuestion(line));
     if (!["teste", "simular", "diagnostico"].includes(line.trim()) && !command) return;
@@ -73,7 +81,7 @@ function stopListener(reason: string): never {
 }
 
 function reportQueueFailure() {
-  console.error("Falha na fila de testes. Verifique o SQLite antes de reiniciar a sandbox.");
+  console.error("Falha na fila de comandos. Verifique o SQLite antes de reiniciar.");
 }
 
 function connectWhatsApp() {
@@ -93,18 +101,19 @@ function connectWhatsApp() {
   const sync = sandbox && createSandboxSync(sandbox.group, messages => {
     try {
       const result = sandbox.capture(messages);
+      if (production && result) log.info(result, "Lote do grupo processado");
       if (result?.inserted) void sandbox.queue.drain().catch(reportQueueFailure);
     } catch (error) {
-      log.warn({ code: error instanceof Error && "code" in error ? error.code : "unknown" }, "Grupo teste · falha ao gravar lote");
+      log.warn({ code: error instanceof Error && "code" in error ? error.code : "unknown" }, `${label} · falha ao gravar lote`);
     }
   });
   if (sandbox && sync) {
     socket.ws.on("CB:message", ({ attrs }: BinaryNode) => {
-      if (attrs.from === sandbox.group || attrs.recipient === sandbox.group) log.info("Grupo teste · pacote recebido");
+      if (attrs.from === sandbox.group || attrs.recipient === sandbox.group) log.info(`${label} · pacote recebido`);
     });
     socket.ev.on("messages.update", updates => {
       const stats = sync.repair(updates.map(({ key, update }) => ({ ...update, key })));
-      if (stats) log.info(stats, "Grupo teste · conteúdo recuperado");
+      if (stats) log.info(stats, `${label} · conteúdo recuperado`);
     });
     socket.ev.on("messaging-history.set", ({ messages, chats, syncType }) => {
       if (currentSocket !== socket || Date.now() > historyUntil || syncType !== proto.HistorySync.HistorySyncType.ON_DEMAND) return;
@@ -116,7 +125,7 @@ function connectWhatsApp() {
         returned: messages.length, matching: scoped.length,
         latestSecondsAgo: latest ? Math.floor(Date.now()/1000) - latest : null,
         ...summarizeSandboxBatch(recent),
-      }, "Grupo teste · histórico dos últimos 30 minutos");
+      }, `${label} · histórico dos últimos 30 minutos`);
     });
   }
   if (capture || sync) {
@@ -128,7 +137,7 @@ function connectWhatsApp() {
         stopListener("Falha ao gravar mensagens. Verifique o SQLite e o espaço em disco.");
       }
       const stats = sync?.receive(messages);
-      if (stats) log.info({ type, ...stats }, "Grupo teste · lote recebido");
+      if (stats) log.info({ type, ...stats }, `${label} · lote recebido`);
     });
   }
 
@@ -149,11 +158,11 @@ function connectWhatsApp() {
             void sandbox.startWorker(socket).catch(reportQueueFailure);
             sync?.activate();
             if (devWrite) console.log("Escrita DEV · testing · conta conectada e participantes autorizados");
-            console.log("Sandbox ativa · Grupo teste ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
+            console.log(production ? "Grupo principal ativo · produção · neondb ·" : "Sandbox ativa · Grupo teste ·", enableLuna ? "GPT-6 Luna low · !agua <pergunta>" : "comandos diretos");
           } catch {
             sync?.close();
             if (currentSocket === socket) currentSocket = undefined;
-            console.error("Sandbox desativada: não foi possível validar o Grupo teste.");
+            console.error(`Comandos desativados: não foi possível validar ${label}.`);
           }
         }
         return;

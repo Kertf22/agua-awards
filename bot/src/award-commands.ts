@@ -1,9 +1,12 @@
+import { nomineeLabels } from "../../src/lib/types.ts";
+import { commandText } from "./command-text.ts";
 import { connectAwardsMcp } from "./awards-mcp.ts";
 
 /** Only exact commands are eligible for dispatch; never forward arbitrary text to MCP. */
 export function parseAwardCommand(text: unknown) {
   if (typeof text !== "string") return null;
-  switch (text.trim().toLowerCase()) {
+  switch (commandText(text).toLowerCase()) {
+    case "!agua":
     case "!agua ajuda":
     case "!agua comandos": return "comandos";
     case "!agua site": return "site";
@@ -18,8 +21,10 @@ export function parseAwardCommand(text: unknown) {
 
 type AwardQuery = Exclude<ReturnType<typeof parseAwardCommand>, null | "ping" | "site" | "comandos">;
 
-export function formatAwardHelp(devWrite: boolean, luna: boolean) {
-  const sections = [`💧 *Água Awards — Comandos do Grupo teste*
+export function formatAwardHelp(devWrite: boolean, luna: boolean, production = false) {
+  const sections = [`💧 *Água Awards — Comandos${production ? "" : " do Grupo teste"}*
+
+Também aceito !água, ! agua, !agua help, !agua link e !agua app.
 
 📋 *Consultas*
 !agua comandos — mostrar esta lista
@@ -37,7 +42,9 @@ export function formatAwardHelp(devWrite: boolean, luna: boolean) {
 !agua acesso — conferir suas permissões
 
 🏆 *Criar categorias*
-!agua criar texto "Frase do ano" 💬
+!agua criar texto "Acontecimento do ano"
+!agua criar frase "Frase do ano" 💬
+!agua criar áudio "Áudio do ano" 🎙️
 !agua criar imagem "Melhores fotos" 📸
 !agua criar pessoa "Revelação do ano" ⭐
 O emoji é opcional. Para criar categorias e enviar indicações, faça o cadastro e confira seu acesso.`;
@@ -49,17 +56,29 @@ Responda à mensagem original usando o número ou o nome da categoria:
 !agua indicar 1
 !agua indicar "Frase do ano"
 
-📸 *Fotos e figurinhas*
+Sem responder a uma mensagem, escreva a frase e o autor:
+!agua indicar "Frase do ano" "Hoje chego cedo!" "Ana"
+
+📝 *Texto livre*
+!agua indicar acontecimento do ano A viagem surpresa
+
+🎙️ *Áudio*
+Responda ao seu áudio com !agua indicar "Áudio do ano" "Título"
+
+📸 *Fotos, GIFs e figurinhas*
 Responda a uma mídia que você enviou. A legenda entre aspas é opcional:
 !agua indicar "Melhores fotos" "O melhor momento"
 
 ⭐ *Indicar uma pessoa*
 Selecione o contato na lista de menções do WhatsApp:
 !agua indicar "Revelação do ano" @Andresa
+!agua indicar @Andresa "Revelação do ano"
 !agua indicar 3 @Andresa "A própria lenda"
 
 ✅ *Confirmação*
 Se o bot pedir confirmação, responda em até 2 minutos com *sim* para confirmar ou *não* para cancelar.`);
+  if (devWrite) sections.push('✏️ *Editar indicação*\nUse !agua editar para ver a lista. Envie !agua editar 1 "Novo título ou legenda" e confirme com sim. Só vale para indicações suas sem votos.');
+  if (devWrite) sections.push("🗑️ *Remover indicação*\nEnvie *!agua remover*, escolha o número da lista (ou use *!agua remover 2*) e confirme com *sim* ou cancele com *não*. Cada etapa expira em 2 minutos. Só vale para indicações suas sem votos na temporada ativa.");
   if (luna) sections.push(`🤖 *Pergunte à Luna*
 !agua quais categorias temos este ano?
 !agua como está o ranking?`);
@@ -86,7 +105,7 @@ export async function formatAwardQuery(command: AwardQuery, client: Pick<AwardsC
   switch (command) {
     case "categorias": {
       const rows = await client.listCategories();
-      const list = formatList("*Categorias da temporada*", rows.map(row => `${row.emoji} ${row.name}`));
+      const list = formatList("*Categorias da temporada*", rows.map(row => `${row.emoji} ${row.name}${row.nomineeType ? " · " + nomineeLabels[row.nomineeType] : ""}`));
       return rows.length ? `${list}\n\nUse o número ou o nome. Ex.: !agua indicar 1` : list;
     }
     case "indicacoes": {

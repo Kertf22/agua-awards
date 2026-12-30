@@ -1,4 +1,5 @@
 "use client";
+import { nomineeLabels, nomineeTypes } from "@/lib/types";
 
 import { useState } from "react";
 import { cleanCategoryName } from "@/lib/participation";
@@ -21,15 +22,16 @@ function CategoryEditor({ category }: { category?: Category }) {
       <label>Descrição <small>Opcional</small><input name="description" maxLength={200} defaultValue={category?.description} /></label>
       <label>Tipo de indicação
         <select name="nomineeType" required defaultValue={category?.nomineeType ?? ""}>
-          <option value="" disabled>Escolha um tipo</option><option value="text">Texto</option><option value="image">Imagem, figurinha ou GIF</option>
-          <option value="person">Pessoa</option>
+          <option value="" disabled>Escolha um tipo</option>{nomineeTypes.map(type => <option key={type} value={type}>{nomineeLabels[type]}</option>)}
         </select>
       </label>
+      <small>Escolha Frase para registrar quem disse a frase separadamente de quem a enviou.</small>
+      {category && <small>O novo tipo vale para próximos envios. As indicações existentes serão preservadas.</small>}
     </AdminDialog>
   );
 }
 
-function NomineeRow({ nominee, resultsVisible }: { nominee: Nominee; resultsVisible: boolean }) {
+function NomineeRow({ nominee, resultsVisible, isPhrase }: { nominee: Nominee; resultsVisible: boolean; isPhrase: boolean }) {
   return (
     <li className={styles.row}>
       {nominee.imageUrl && (
@@ -39,7 +41,8 @@ function NomineeRow({ nominee, resultsVisible }: { nominee: Nominee; resultsVisi
       <div className={styles.grow}>
         <strong>{nominee.title}</strong>
         {nominee.caption && <small>{nominee.caption}</small>}
-        <small>{nominee.author}{resultsVisible && ` · ${nominee.votes} pontos`}</small>
+        {isPhrase && nominee.saidBy && <small>Dita por {nominee.saidBy}</small>}
+        <small>{isPhrase && "Enviada por "}{nominee.author}{resultsVisible && ` · ${nominee.votes} pontos`}</small>
       </div>
       <div className={styles.tools}>
         <AdminDialog variant="edit" title="Editar indicação" label={`Editar indicação ${nominee.title}`}
@@ -47,7 +50,8 @@ function NomineeRow({ nominee, resultsVisible }: { nominee: Nominee; resultsVisi
           <input type="hidden" name="id" value={nominee.id} />
           <label>Legenda<input name="caption" maxLength={280} defaultValue={nominee.caption} /></label>
           <label>Indicação<input name="title" required minLength={2} maxLength={280} defaultValue={nominee.title} /></label>
-          <label>Autor<input name="author" maxLength={60} defaultValue={nominee.author} /></label>
+          {isPhrase && <label>Dita por<input name="saidBy" maxLength={60} defaultValue={nominee.saidBy} /></label>}
+          <label>{isPhrase ? "Enviada por" : "Autor"}<input name="author" maxLength={60} defaultValue={nominee.author} /></label>
         </AdminDialog>
         <AdminDialog variant="remove" title="Excluir indicação?" label={`Excluir indicação ${nominee.title}`}
           action={deleteNominee} confirm="Excluir" success="Indicação excluída.">
@@ -69,7 +73,7 @@ function CategoryRow({ category, entries, resultsVisible }: { category: Category
           <span aria-hidden className={styles.emoji}>{category.emoji}</span>
           <span className={styles.grow}>
             <strong>{category.name}</strong>
-            <small>{category.nomineeType === "image" ? "Imagem" : category.nomineeType === "person" ? "Pessoa" : "Texto"} · {entries.length === 1 ? "1 indicação" : `${entries.length} indicações`}</small>
+            <small>{nomineeLabels[category.nomineeType]} · {entries.length === 1 ? "1 indicação" : `${entries.length} indicações`}</small>
           </span>
         </button>
         <div className={styles.tools}>
@@ -83,7 +87,7 @@ function CategoryRow({ category, entries, resultsVisible }: { category: Category
       </div>
       {expanded && <div className={styles.entries}>
         {category.description && <p>{category.description}</p>}
-        {entries.length ? <ul>{entries.map(nominee => <NomineeRow key={nominee.id} nominee={nominee} resultsVisible={resultsVisible} />)}</ul>
+        {entries.length ? <ul>{entries.map(nominee => <NomineeRow key={nominee.id} isPhrase={category.nomineeType === "phrase"} nominee={nominee} resultsVisible={resultsVisible} />)}</ul>
           : <p>Nenhuma indicação nesta categoria.</p>}
       </div>}
     </li>
