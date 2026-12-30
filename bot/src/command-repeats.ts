@@ -1,3 +1,4 @@
+import { commandText } from "./command-text.ts";
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { normalizeMessageContent, type WAMessage } from "baileys";
@@ -29,10 +30,12 @@ export function createRepeatFilter(db: DatabaseSync, group: string) {
     const image = body?.imageMessage;
     const context = (body?.extendedTextMessage ?? image)?.contextInfo;
     const raw = body?.conversation ?? body?.extendedTextMessage?.text ?? image?.caption;
-    if (!raw || !/^!agua\s/iu.test(raw.trim())) return;
-    const text = raw.normalize("NFC").trim().toLowerCase().replace(/\s+/gu, " ").replace(/[“”]/gu, '"');
+    if (!raw || !/^!agua\s/iu.test(commandText(raw))) return;
+    const text = commandText(raw).normalize("NFC").trim().toLowerCase().replace(/\s+/gu, " ").replace(/[“”]/gu, '"');
     // A revocation or grant can reverse an intervening decision, even within seconds.
     if (/^!agua (?:autorizar|revogar)$/u.test(text)) return;
+    // A numbered reply already consumed its list. Never discard it as a repeat from an earlier list.
+    if (row.command === "dev_remove" && db.prepare("SELECT 1 FROM nomination_choices WHERE group_id=? AND answer=?").get(group, id)) return;
     const nomination = isNominationRequest(text);
     const command = parseAwardCommand(text) ?? (row.command === "register" ? "register" : text);
     const key = createHash("sha256").update(JSON.stringify([

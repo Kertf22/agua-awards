@@ -1,3 +1,4 @@
+import { commandText } from "./command-text.ts";
 import { isAnswer } from "./nomination-confirmation.ts";
 import { createActorCapture } from "./sandbox-access.ts";
 import type { DatabaseSync } from "node:sqlite";
@@ -9,13 +10,13 @@ export function isParticipantRegistration(text: unknown) {
 }
 
 /** Keep the exact phone JID, including Brazilian accounts without a ninth digit. Never infer a phone from a LID. */
-function whatsappPhone(source?: string | null) {
+export function whatsappPhone(source?: string | null) {
   const jid = source && jidDecode(source);
   if (!jid || jid.server !== "s.whatsapp.net" || !/^[1-9]\d{7,14}$/.test(jid.user)) return null;
   return `+${jid.user}`;
 }
 
-function profileName(value?: string | null) {
+export function profileName(value?: string | null) {
   const name = value?.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().replace(/\s+/gu, " ");
   if (!name || name.replace(/\D/g, "").length >= 8) return null;
   return Array.from(name).slice(0, 60).join("");
@@ -23,7 +24,10 @@ function profileName(value?: string | null) {
 
 /** Sync the linked account on connection and other senders only when they invoke the bot. */
 export function createParticipantRegistration(db: DatabaseSync, group: string) {
-  db.exec(`CREATE TABLE IF NOT EXISTS sandbox_participants (
+  db.exec(`CREATE TEMP TABLE IF NOT EXISTS roster_mentions (
+    group_id TEXT NOT NULL, jid TEXT NOT NULL, phone TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(group_id,jid)
+  ) STRICT;
+  CREATE TABLE IF NOT EXISTS sandbox_participants (
     group_id TEXT NOT NULL, phone TEXT NOT NULL, name TEXT NOT NULL,
     PRIMARY KEY (group_id, phone)
   ) STRICT;
@@ -63,8 +67,9 @@ export function createParticipantRegistration(db: DatabaseSync, group: string) {
       if (remoteJid !== group || !id) return null;
       const me = fromMe ? getAccount() : undefined;
       const name = profileName(me?.name) ?? profileName(message.pushName);
+      if (text) text = commandText(text);
       if (!text || (!/^!agua\s+\S/iu.test(text.trim()) &&
-        (!isAnswer(text) || !db.prepare("SELECT 1 FROM commands WHERE group_id=? AND message_id=?").get(group, id)))) return name;
+        (!(/^\d{1,6}$/u.test(text.trim()) || isAnswer(text)) || !db.prepare("SELECT 1 FROM commands WHERE group_id=? AND message_id=?").get(group, id)))) return name;
       const phone = fromMe ? whatsappPhone(me?.id) ?? whatsappPhone(me?.phoneNumber)
         : whatsappPhone(participant) ?? whatsappPhone(participantAlt) ?? whatsappPhone(message.participant);
       const saved = sync(phone, name);

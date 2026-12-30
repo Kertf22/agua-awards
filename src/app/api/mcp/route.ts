@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { findCategory } from "@/lib/participation";
-import { devCategoryInput, devNomineeInput, type DevSubmission } from "@/lib/dev-submission";
+import { devCategoryInput, devNomineeInput, devEditInput, devRemovalInput, ownNomineesInput, type DevSubmission } from "@/lib/dev-submission";
 import { devWhatsAppEnabled, submitDevWhatsApp } from "@/lib/dev-whatsapp";
 import { notifyChange } from "@/lib/notify-change";
 import { getPool, rankNominees, readMcpCategories, readMcpSeason } from "@/lib/db";
@@ -21,7 +21,7 @@ function result(data: Record<string, unknown>) {
 async function submit(submission: DevSubmission) {
   try {
     const receipt = await submitDevWhatsApp(getPool(), submission);
-    if (receipt.status === "created") notifyChange();
+    if (receipt.status === "created" || receipt.status === "removed" || receipt.status === "edited") notifyChange();
     return result(receipt);
   } catch {
     return { isError: true, content: [{ type: "text" as const, text: "Não foi possível confirmar a gravação DEV." }] };
@@ -82,6 +82,16 @@ function createServer(write: boolean) {
     server.registerTool("create_category", {
       description: "Cria categoria pelo WhatsApp em DEV.", inputSchema: devCategoryInput, annotations,
     }, input => submit({ operation: "create_category", input }));
+    server.registerTool("list_own_nominees", {
+      description: "Consulta indicações próprias do WhatsApp em DEV.", inputSchema: ownNomineesInput, annotations: readOnly,
+    }, input => submit({ operation: "list_own_nominees", input }));
+    server.registerTool("edit_nominee", {
+      description: "Edita título ou legenda de indicação própria sem votos.", inputSchema: devEditInput, annotations,
+    }, input => submit({ operation: "edit_nominee", input }));
+    server.registerTool("remove_nominee", {
+      description: "Remove indicação própria pelo WhatsApp em DEV.", inputSchema: devRemovalInput,
+      annotations: { ...annotations, destructiveHint: true },
+    }, input => submit({ operation: "remove_nominee", input }));
     server.registerTool("create_nominee", {
       description: "Registra indicação pelo WhatsApp em DEV.", inputSchema: devNomineeInput, annotations,
     }, input => submit({ operation: "create_nominee", input }));

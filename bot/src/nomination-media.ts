@@ -1,3 +1,4 @@
+import { convertMedia } from "./convert-media.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { downloadContentFromMessage, type WAMessage } from "baileys";
@@ -24,9 +25,9 @@ export function createNominationMedia(db: DatabaseSync, group: string, download 
     db.exec("ALTER TABLE preview_attachments ADD COLUMN audio BLOB");
   }
   async function read(media: { mediaKey?: Uint8Array | null; directPath?: string | null; fileSha256?: Uint8Array | null; fileLength?: unknown },
-    kind: "audio" | "image" | "sticker", limit: number) {
+    kind: "audio" | "image" | "sticker" | "video", limit: number) {
     const { mediaKey, directPath, fileSha256 } = media;
-    const label = kind === "audio" ? "O áudio" : kind === "sticker" ? "A figurinha" : "A foto";
+    const label = kind === "audio" ? "O áudio" : kind === "video" ? "O GIF" : kind === "sticker" ? "A figurinha" : "A foto";
     const tooLarge = `${label} ultrapassa o limite de ${kind === "audio" ? 1 : limit / 1024 / 1024} MB. Envie um arquivo menor.`;
     if (!mediaKey || !directPath) throw new MediaProblem(`${label} chegou sem dados para download. Reenvie a mídia.`);
     if (Number(media.fileLength) > limit) throw new MediaProblem(tooLarge);
@@ -70,11 +71,23 @@ export function createNominationMedia(db: DatabaseSync, group: string, download 
       if (!id || remoteJid !== group) return;
       const body = message.message;
       const sticker = body?.audioStickerMessage?.message?.stickerMessage ?? body?.stickerMessage;
-      const media = sticker ?? body?.imageMessage;
+      const voice = body?.audioMessage;
+      const video = body?.videoMessage;
+      const media = sticker ?? body?.imageMessage ?? voice ?? video;
       const sound = sticker?.audioMessage;
       if (!media || ("viewOnce" in media && media.viewOnce) || sound?.viewOnce) return;
       quotes.set(id, message);
       recent.set(id, async () => {
+        if (video || voice) {
+          if (video && !video.gifPlayback) throw new MediaProblem("Envie como GIF pelo WhatsApp. Vídeos comuns não são aceitos.");
+          const bytes = await read(media, video ? "video" : "audio", video ? MAX_NOMINEE_IMAGE_UPLOAD_BYTES : STICKER_AUDIO_BYTES);
+          if (!bytes) return null;
+          if (voice && !stickerAudioType(bytes)) throw new MediaProblem("Envie áudio Ogg Opus ou M4A.");
+          const data = await convertMedia(bytes, video ? "gif" : "audio").catch(() => {
+            throw new MediaProblem(video ? "Não consegui converter o GIF. Use até 12 segundos e 4 MB." : "Não consegui ler o áudio. Reenvie em Ogg Opus ou M4A.");
+          });
+          return { data, mime: "image/webp", audio: voice ? bytes : null };
+        }
         const limit = sound ? SOUND_STICKER_IMAGE_BYTES : MAX_NOMINEE_IMAGE_UPLOAD_BYTES;
         const data = await read(media, sticker ? "sticker" : "image", limit);
         if (!data) return null;

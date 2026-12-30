@@ -5,6 +5,8 @@
   "packageManager": "bun@1.2.22",
   "scripts": {
     "dev": "next dev",
+    "bot:teste": "bash scripts/whatsapp-rex.sh teste",
+    "bot:principal": "bash scripts/whatsapp-rex.sh principal",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -19,6 +21,7 @@
     "qrcode.react": "^4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.6",
     "uploadthing": "^7.7.4",
     "zod": "^4.6.7"
   },

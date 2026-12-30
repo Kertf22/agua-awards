@@ -1,4 +1,5 @@
 "use server";
+import { isNomineeType } from "@/lib/types";
 import { randomUUID } from "node:crypto";
 import { currentUser } from "@/lib/user";
 import { isDevParticipantDatabase } from "@/lib/dev-database";
@@ -62,7 +63,7 @@ export async function updateCategory(data: FormData) {
   const id = field(data, "id"); const name = field(data, "name").slice(0, 60);
   if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") return "Selecione o tipo de indicação.";
+  if (!isNomineeType(nomineeType)) return "Selecione o tipo de indicação.";
   try {
     await getPool().query("UPDATE categories SET name=$1, description=$2, emoji=$3, nominee_type=$5 WHERE id=$4 AND season_id=(SELECT id FROM seasons WHERE active)", [name, field(data,"description").slice(0,200), field(data,"emoji").slice(0,8) || "🏆", id, nomineeType]);
   } catch (error) { return categoryFailure(error); }
@@ -74,7 +75,7 @@ export async function addCategory(data: FormData) {
   if (name.length < 3 || !cleanCategoryName(name)) return "Use ao menos três caracteres e inclua letras ou números.";
   const slug = `${slugify(name) || "categoria"}-${randomUUID().slice(0,8)}`;
   const nomineeType = field(data, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") return "Selecione o tipo de indicação.";
+  if (!isNomineeType(nomineeType)) return "Selecione o tipo de indicação.";
   const creator = await currentUser();
   if (!creator) redirect("/");
   try {
@@ -89,7 +90,17 @@ export async function deleteCategory(data: FormData) {
 export async function updateNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();
   const title = field(data,"title").slice(0,280); if (title.length < 2) throw new Error("Título inválido.");
-  await getPool().query("UPDATE nominees SET title=$1, author=$2, caption=$4 WHERE id=$3 AND category_id IN (SELECT id FROM categories WHERE season_id=(SELECT id FROM seasons WHERE active))", [title,field(data,"author").slice(0,60) || "Anônimo",field(data,"id"),field(data,"caption").slice(0,280) || null]); notifyChange();
+  const saidBy = field(data, "saidBy");
+  if (saidBy.length > 60) return "Use até 60 caracteres em Dita por.";
+  await getPool().query(
+    `UPDATE nominees n SET title=$1, author=$2, caption=$4,
+       said_by=CASE WHEN c.nominee_type='phrase' AND $5::boolean THEN $6 ELSE n.said_by END
+     FROM categories c WHERE n.id=$3 AND n.category_id=c.id
+       AND c.season_id=(SELECT id FROM seasons WHERE active)`,
+    [title, field(data, "author").slice(0,60) || "Anônimo", field(data, "id"),
+      field(data, "caption").slice(0,280) || null, data.has("saidBy"), saidBy || null],
+  );
+  notifyChange();
 }
 export async function deleteNominee(data: FormData) {
   await requireAdmin(); await ensureDatabase();

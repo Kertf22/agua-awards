@@ -7,11 +7,11 @@ import styles from "./admin.module.css";
 
 const operation: Record<string, string> = {
   autorizar: "Liberar envios", revogar: "Revogar acesso", acesso: "Consultar acesso", access: "Permissão",
-  create_category: "Criar categoria", create_nominee: "Enviar indicação",
+  create_category: "Criar categoria", create_nominee: "Enviar indicação", remove_nominee: "Remover indicação", edit_nominee: "Editar indicação",
 };
 const outcome: Record<string, string> = {
   granted: "Liberado", revoked: "Revogado", denied: "Negado", allowed: "Permitido", preview: "Prévia",
-  created: "Cadastrado", rejected: "Recusado", started: "Iniciado", uncertain: "Não confirmado", replayed: "Já processado",
+  created: "Cadastrado", removed: "Removido", edited: "Editado", rejected: "Recusado", started: "Iniciado", uncertain: "Não confirmado", replayed: "Já processado",
 };
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Maceio", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 

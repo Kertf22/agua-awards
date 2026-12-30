@@ -7,10 +7,14 @@ END $$;
 CREATE TABLE IF NOT EXISTS dev_whatsapp_receipts (
   request_id text PRIMARY KEY,
   participant_id text NOT NULL REFERENCES users(id),
-  operation text NOT NULL CHECK (operation IN ('create_category','create_nominee')),
+  operation text NOT NULL,
   entry_id text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE dev_whatsapp_receipts DROP CONSTRAINT IF EXISTS dev_whatsapp_receipts_operation_check;
+ALTER TABLE dev_whatsapp_receipts ADD CONSTRAINT dev_whatsapp_receipts_operation_check
+  CHECK (operation IN ('create_category','create_nominee','edit_nominee'));
 
 ALTER TABLE nominees ADD COLUMN IF NOT EXISTS dev_content_hash text;
 CREATE UNIQUE INDEX IF NOT EXISTS dev_nominee_content_idx

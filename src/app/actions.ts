@@ -1,4 +1,5 @@
 "use server";
+import { isNomineeType } from "@/lib/types";
 
 import { cleanCategoryName, participationError } from "@/lib/participation";
 import { notifyChange } from "@/lib/notify-change";
@@ -8,7 +9,6 @@ import {
   applyVote,
   detectKind,
   getCategoryById,
-  getPool,
   insertCategory,
   insertNominee,
   listCategorySlugs,
@@ -123,11 +123,12 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
+  if (category.nomineeType === "audio") return { ok: false, message: "Envie o áudio pelo WhatsApp e responda com !agua indicar." };
   const isImage = category.nomineeType === "image";
   const title = text(formData, "title");
   const caption = text(formData, "caption");
   if (caption.length > 280) return { ok: false, message: "Use até 280 caracteres na legenda." };
-  const saidBy = category.nomineeType !== "text" ? undefined : text(formData, "saidBy") || user.name;
+  const saidBy = category.nomineeType !== "phrase" ? undefined : text(formData, "saidBy") || user.name;
   if (saidBy && saidBy.length > 60) {
     return { ok: false, message: "Use até 60 caracteres em Dita por." };
   }
@@ -135,10 +136,6 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   if (title.length > 280) return { ok: false, message: "Use até 280 caracteres na indicação." };
   let imageUrl = "";
   let uploadedKey: string | undefined;
-  const quota = await getPool().query(
-    "SELECT 1 FROM nominees WHERE category_id=$1 AND created_by=$2 OFFSET 2 LIMIT 1", [categoryId, user.id],
-  );
-  if (quota.rowCount) return { ok: false, message: "Você já enviou 3 indicações nesta categoria." };
 
   const file = formData.get("stickerFile");
   if (isImage || (category.nomineeType === "person" && file instanceof File && file.size)) {
@@ -194,7 +191,7 @@ export async function createCategory(
   const description = text(formData, "description");
   const emoji = text(formData, "emoji") || "🏆";
   const nomineeType = text(formData, "nomineeType");
-  if (nomineeType !== "text" && nomineeType !== "image" && nomineeType !== "person") {
+  if (!isNomineeType(nomineeType)) {
     return { ok: false, message: "Escolha o tipo de indicação da categoria." };
   }
 

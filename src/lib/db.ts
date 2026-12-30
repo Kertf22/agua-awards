@@ -1,15 +1,15 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Pool, type PoolClient } from "pg";
-import { isDevPreviewDatabase } from "./dev-database";
-import { cleanCategoryName } from "./participation";
+import { isDevPreviewDatabase } from "./dev-database.ts";
+import { cleanCategoryName } from "./participation.ts";
 import type {
   Category,
   Database,
   Nominee,
   NomineeKind,
   NomineeType,
-} from "./types";
+} from "./types.ts";
 
 /** Banco Neon Postgres. Categorias e indicações são limitadas à temporada ativa. */
 
@@ -140,8 +140,8 @@ export async function readDatabaseWithResults() {
 }
 
 /** MCP reads require an existing schema and must never run initialization or migrations. */
-export async function readMcpSeason() {
-  const client = await getPool().connect();
+export async function readMcpSeason(pool = getPool()) {
+  const client = await pool.connect();
   let completed = false;
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");

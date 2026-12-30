@@ -39,7 +39,7 @@ test("DEV escreve uma vez por comando próprio e não promove mensagens antigas 
   const queue = createCommandQueue(db, group, undefined, async () => assert.fail("sem IA"), media.stage, writer);
   const messageTimestamp = Math.floor(Date.now() / 1000);
   const key = { remoteJid: group, id: "new", fromMe: true };
-  const create = { key, messageTimestamp, message: { conversation: '!agua criar imagem "Melhores fotos"' } };
+  const create = { key, messageTimestamp, message: { conversation: "! água criar imagem Melhores fotos" } };
   const caption = '!agua indicar Fotos "andresa"';
   const sticker = Buffer.from("RIFF____WEBP");
   for (const id of ["caption"]) db.prepare("INSERT INTO preview_attachments(group_id,message_id,mime,body) VALUES (?,?,?,?)").run(group, id, "image/webp", sticker);
@@ -53,7 +53,7 @@ test("DEV escreve uma vez por comando próprio e não promove mensagens antigas 
     { key: { ...key, id: "reply" }, messageTimestamp, message: { extendedTextMessage: { text: caption, contextInfo: { stanzaId: "sticker" } } } },
     { key: { ...key, id: "caption" }, messageTimestamp, message: { imageMessage: { caption } } },
   ]);
-  for (const [index, args] of ['texto Sem aspas', 'texto "Frase" teste', 'texto "Frase" ⭐⭐', 'outro "Frase"'].entries()) {
+  for (const [index, args] of ['texto "Sem fechar', 'texto "Frase" teste', 'texto "Frase" ⭐⭐', 'outro "Frase"'].entries()) {
     capture([{ key: { ...key, id: "invalid" + index }, messageTimestamp, message: { conversation: "!agua criar " + args } }]);
   }
   const replies: string[] = [];
@@ -63,7 +63,7 @@ test("DEV escreve uma vez por comando próprio e não promove mensagens antigas 
     && s.input.content.audio === audio.toString("base64") && s.input.content.base64 === webp.toString("base64")));
   assert.equal(replies.filter(text => text.includes("um único emoji")).length, 2);
   assert.ok(replies.some(text => text.includes("Coloque o nome entre aspas")));
-  assert.ok(replies.some(text => text.includes("Escolha texto, imagem ou pessoa")));
+  assert.ok(replies.some(text => text.includes("Escolha texto, frase, imagem, pessoa ou áudio")));
   assert.ok(submissions.slice(1).every(s => s.operation === "create_nominee" && s.input.caption === "andresa"));
   assert.ok(submissions[0].operation === "create_category" && submissions[0].input.categoryName === "Melhores fotos");
   assert.equal(submissions[0].input.emoji, undefined);
@@ -146,4 +146,113 @@ test("DEV só grava a categoria aproximada após confirmação e mantém mençã
   assert.equal(saved.input.categoryId, "chico");
   assert.equal(saved.input.title, "Andresa");
   assert.equal(saved.input.caption, "A própria lenda");
+});
+
+test("remoção exige lista e confirmação do remetente, aceita atalho e expira", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group, message => saveContext(message));
+  const participants = createParticipantRegistration(db, group);
+  participants.connect(() => ({ id: "551181111111@s.whatsapp.net", name: profile.name }));
+  const saveContext = createPreviewContext(db, participants);
+  const items = ["a", "b"].map(letter => ({ title: letter, category: "Fotos", requestId: letter.repeat(64) }));
+  const edits: string[] = [];
+  const removed: string[] = [];
+  const writer = createDevWriter(db, group, () => profile, async () => false, async submission => {
+    if (submission.operation === "edit_nominee") {
+      edits.push(submission.input.originalRequestId, submission.input.value);
+      return { status: "edited", message: "Editada" };
+    }
+    if (submission.operation === "remove_nominee") {
+      removed.push(submission.input.originalRequestId);
+      return { status: "removed", message: "Removida" };
+    }
+    assert.equal(submission.operation, "list_own_nominees");
+    const selected = submission.input.originalRequestId;
+    return { status: "listed", message: "", items: items.filter(item => !selected || item.requestId === selected),
+      preview: selected ? "YWJj" : undefined };
+  });
+  const queue = createCommandQueue(db, group, undefined, async () => assert.fail("sem IA"), undefined, writer);
+  const replies: string[] = [];
+  let serial = 0;
+  await queue.connect({ async verify() {}, async react() {}, async reply(_, __, text, ___, preview) {
+    if (text.includes("Remover “")) assert.equal(preview, "YWJj");
+    replies.push(text);
+    return "prompt" + replies.length;
+  } });
+  async function send(text: string, own = true, quote?: string) {
+    capture([{ key: { remoteJid: group, fromMe: own, id: String(++serial), participant: own ? undefined : "77@lid" },
+      messageTimestamp: Math.floor(Date.now()/1000),
+      message: { extendedTextMessage: { text, contextInfo: { stanzaId: quote } } } }]);
+    await queue.drain();
+    return replies.at(-1)!;
+  }
+  assert.match(await send("!agua remover 2"), /Envie !agua remover/);
+  assert.match(await send("!agua remover"), /1\. .*Fotos.*a.*2\. .*Fotos.*b/s);
+  items.reverse();
+  await send("2", false);
+  await send("2", true, "outra");
+  assert.equal(replies.length, 2);
+  assert.match(await send("2"), /Remover “b”/);
+  await send("sim", false);
+  await send("sim", true, "outra");
+  assert.match(await send("não"), /cancelada/);
+  await send("sim");
+  assert.deepEqual(removed, []);
+  await send("!agua remover");
+  assert.match(await send("!agua remover 2"), /Remover “a”/);
+  db.exec("UPDATE nomination_choices SET opened=unixepoch()-120");
+  await send("sim");
+  assert.deepEqual(removed, []);
+  await send("!agua remover");
+  assert.match(await send("9"), /Escolha/);
+  assert.match(await send("!agua remover 1"), /Remover “b”/);
+  assert.match(await send("sim"), /Removida/);
+  await send("sim");
+  assert.deepEqual(removed, ["b".repeat(64)]);
+  assert.match(await send("!água editar"), /Fotos/);
+  assert.match(await send('!agua editar 1 "Legenda nova"'), /Legenda nova/);
+  await send("sim", false);
+  assert.deepEqual(edits, []);
+  assert.match(await send("não"), /cancelada/);
+  await send("!agua editar 1 Legenda nova");
+  items.reverse();
+  assert.match(await send("sim"), /Editada/);
+  await send("sim");
+  assert.deepEqual(edits, ["b".repeat(64), "Legenda nova"]);
+});
+
+test("grava só a frase confirmada e rejeita troca do original durante a confirmação", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group, message => saveContext(message));
+  const participants = createParticipantRegistration(db, group);
+  participants.connect(() => ({ id: "551181111111@s.whatsapp.net", name: profile.name }));
+  const saveContext = createPreviewContext(db, participants);
+  const submissions: DevSubmission[] = [];
+  const writer = createDevWriter(db, group, () => profile, async () => false, async submission => {
+    submissions.push(submission);
+    return { status: "created", message: "Salvo." };
+  }, async () => [{ ...category, name: "Frase do ano", nomineeType: "phrase" }]);
+  const queue = createCommandQueue(db, group, undefined, async () => assert.fail("sem IA"), undefined, writer);
+  const replies: string[] = [];
+  await queue.connect({ async verify() {}, async react() {}, async reply(_, __, text) { replies.push(text); } });
+  async function send(id: string, text: string, quote?: string) {
+    const contextInfo = quote ? { stanzaId: quote, participant: "1234@lid", quotedMessage: { conversation: "Texto citado" } } : undefined;
+    capture([{ key: { remoteJid: group, fromMe: true, id }, messageTimestamp: Math.floor(Date.now()/1000),
+      message: { extendedTextMessage: { text, contextInfo } } }]);
+    await queue.drain();
+  }
+  await send("manual", '!água indicar 1 "É hoje! - João"');
+  assert.equal(submissions.length, 0);
+  await send("confirm", "sim");
+  const saved = submissions[0];
+  assert.ok(saved.operation === "create_nominee");
+  assert.equal(saved.input.title, "É hoje!");
+  assert.deepEqual(saved.input.content, { type: "text", saidBy: "João" });
+  await send("ask", "! agua indicar 1", "original");
+  await send("original", "Texto diferente");
+  await send("yes", "sim");
+  assert.match(replies.at(-1) ?? "", /mudou/);
+  assert.equal(submissions.length, 1);
 });

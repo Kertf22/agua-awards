@@ -41,8 +41,15 @@ CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_
 CREATE TABLE IF NOT EXISTS user_sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE);
 
 ALTER TABLE categories ADD COLUMN IF NOT EXISTS nominee_type TEXT;
-ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_nominee_type_check,
-  ADD CONSTRAINT categories_nominee_type_check CHECK (nominee_type IN ('text', 'image', 'person'));
+-- Migrate known legacy categories once. Subsequent admin choices take precedence.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='categories'::regclass AND conname='categories_nominee_type_v2') THEN
+    ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_nominee_type_check;
+    UPDATE categories SET nominee_type=CASE WHEN slug='audio-do-ano' THEN 'audio' ELSE 'phrase' END
+      WHERE nominee_type='text' AND slug IN ('frase-do-ano','audio-do-ano') AND season_id IN (SELECT id FROM seasons WHERE active);
+    ALTER TABLE categories ADD CONSTRAINT categories_nominee_type_v2 CHECK (nominee_type IN ('text','phrase','audio','image','person'));
+  END IF;
+END $$;
 ALTER TABLE nominees ADD COLUMN IF NOT EXISTS caption TEXT;
 UPDATE categories AS category
 SET nominee_type = CASE
@@ -100,35 +107,25 @@ CREATE UNIQUE INDEX IF NOT EXISTS categories_season_clean_name_idx ON categories
 CREATE INDEX IF NOT EXISTS categories_creator_idx ON categories(season_id, created_by);
 CREATE INDEX IF NOT EXISTS nominees_creator_idx ON nominees(category_id, created_by);
 
--- Serialize competing submissions by the same participant, including different clients.
-CREATE OR REPLACE FUNCTION enforce_submission_limit() RETURNS trigger LANGUAGE plpgsql AS $$
+CREATE OR REPLACE FUNCTION require_submission_participant() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.created_by IS NULL OR NOT EXISTS (
     SELECT 1 FROM users WHERE id=NEW.created_by AND phone IS NOT NULL
   ) THEN
     RAISE EXCEPTION 'Participant required' USING ERRCODE='23514', CONSTRAINT='participant_required';
   END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.created_by, 1));
-  IF TG_TABLE_NAME = 'categories' THEN
-    IF (SELECT count(*) FROM categories WHERE season_id=NEW.season_id
-        AND created_by=NEW.created_by AND id<>NEW.id) >= 3 THEN
-      RAISE EXCEPTION 'Category limit' USING ERRCODE='23514', CONSTRAINT='category_creator_limit';
-    END IF;
-  ELSE
-    IF (SELECT count(*) FROM nominees WHERE category_id=NEW.category_id
-        AND created_by=NEW.created_by AND id<>NEW.id) >= 3 THEN
-      RAISE EXCEPTION 'Nomination limit' USING ERRCODE='23514', CONSTRAINT='nominee_creator_limit';
-    END IF;
-  END IF;
   RETURN NEW;
 END $$;
 
-CREATE OR REPLACE TRIGGER category_creator_limit
+DROP TRIGGER IF EXISTS category_creator_limit ON categories;
+CREATE OR REPLACE TRIGGER category_participant_required
   BEFORE INSERT OR UPDATE OF created_by, season_id ON categories
-  FOR EACH ROW EXECUTE FUNCTION enforce_submission_limit();
-CREATE OR REPLACE TRIGGER nominee_creator_limit
+  FOR EACH ROW EXECUTE FUNCTION require_submission_participant();
+DROP TRIGGER IF EXISTS nominee_creator_limit ON nominees;
+CREATE OR REPLACE TRIGGER nominee_participant_required
   BEFORE INSERT OR UPDATE OF created_by, category_id ON nominees
-  FOR EACH ROW EXECUTE FUNCTION enforce_submission_limit();
+  FOR EACH ROW EXECUTE FUNCTION require_submission_participant();
+DROP FUNCTION IF EXISTS enforce_submission_limit();
 
 -- Narração do Wrapped gerada pela ElevenLabs, endereçada pelo hash do texto.
 CREATE TABLE IF NOT EXISTS wrapped_narrations (

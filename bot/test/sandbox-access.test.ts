@@ -10,6 +10,7 @@ import { createCommandQueue } from "../src/command-queue.ts";
 import { createDevWriter } from "../src/dev-whatsapp.ts";
 import { createGroupInbox } from "../src/group-inbox.ts";
 import { createPreviewContext } from "../src/nomination-preview.ts";
+import { createRosterCompletion, registerMainSender, verifyMainGroup } from "../src/production-whatsapp.ts";
 import { createParticipantRegistration } from "../src/participant-registration.ts";
 
 const group = "111@g.us";
@@ -23,6 +24,64 @@ function message(id: string, sender: { fromMe?: boolean; participant?: string; p
   return { key: { ...sender, remoteJid: group, id }, messageTimestamp: Math.floor(Date.now()/1000), pushName: "Mesmo nome",
     message: { extendedTextMessage: { text, contextInfo: { stanzaId: quote, quotedMessage: { conversation: "!agua cadastro" } } } } };
 }
+
+test("completa o nome de membro pré-cadastrado apenas pelo telefone no grupo correto", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  createParticipantRegistration(db, group);
+  const seen: string[] = [];
+  const complete = createRosterCompletion(db, group, async (phone, name) => { seen.push(phone + name); return "user"; });
+  db.prepare("INSERT INTO pending_roster_profiles VALUES (?,?)").run(group, "+5579988888888");
+  const item = message("a", guest, "oi");
+  await complete({ ...item, key: { ...item.key, remoteJid: "222@g.us" } });
+  await complete(message("b", other, "oi"));
+  await complete({ ...item, pushName: "" });
+  assert.deepEqual(seen, []);
+  await complete(item);
+  await complete(item);
+  assert.deepEqual(seen, ["+5579988888888Mesmo nome"]);
+});
+
+test("produção valida nome e ID do grupo principal", async () => {
+  const subject = "GRUPO DA FALTA d’ÁGUA";
+  await verifyMainGroup({ async groupMetadata() { return { id: group, subject }; } }, group);
+  for (const metadata of [{ id: group, subject: "Grupo teste" }, { id: "222@g.us", subject }]) {
+    await assert.rejects(verifyMainGroup({ async groupMetadata() { return metadata; } }, group));
+  }
+});
+
+test("produção libera só cadastros novos, sem promover mensagens antigas ou desfazer revogações", async t => {
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  const capture = createGroupInbox(db, group, item => save(item));
+  const participants = createParticipantRegistration(db, group);
+  participants.connect(() => owner);
+  setPanelOwner(db, group, participants.ownerProfile()?.phone ?? null);
+  const save = createPreviewContext(db, participants);
+  const registered: string[] = [];
+  const submitted: string[] = [];
+  const replies: string[] = [];
+  const writer = createDevWriter(db, group, participants.ownerProfile, async () => false, async request => {
+    submitted.push(request.input.phone);
+    return { status: "created", message: "Salvo" };
+  });
+  const queue = createCommandQueue(db, group, undefined, undefined, undefined, writer,
+    id => registerMainSender(db, group, id, async phone => { registered.push(phone); return "user"; }), async () => []);
+  await queue.connect({ async verify() {}, async react() {}, async reply(_, __, text) { replies.push(text); } });
+  const send = async (item: ReturnType<typeof message>) => { capture([item]); await queue.drain(); };
+  await send({ ...message("old", other, "!agua cadastro"), messageTimestamp: 1 });
+  await send(message("register", guest, "!agua cadastro"));
+  await send(message("allowed", guest, create));
+  await send(message("no-registration", other, create));
+  // A panel grant takes precedence over a WhatsApp change in the same second.
+  await send({ ...message("revoke", admin, "!agua revogar", "register"), messageTimestamp: Math.floor(Date.now()/1000) + 2 });
+  await send(message("again", guest, "!agua cadastro"));
+  await send(message("denied", guest, create));
+  assert.deepEqual(registered, ["+5579988888888"]);
+  assert.deepEqual(submitted, registered);
+  assert.ok(replies.includes("Salvo"));
+  assert.doesNotMatch(replies.join(" "), /DEV|Grupo teste/);
+});
 
 function setup(path = ":memory:", account = owner, sync?: (db: DatabaseSync) => Promise<void>) {
   const db = new DatabaseSync(path);
@@ -65,7 +124,7 @@ test("autoriza pelo cadastro citado, usa o perfil correto, persiste e revoga sem
   await send(message("grant", admin, "!agua autorizar", "request"), message("denied", guest, create),
     message("preview", guest, "!agua indica essa frase para Frases", "missing"));
   assert.equal(submissions.length, 2);
-  assert.match(replies.get("preview") ?? "", /Simulação/);
+  assert.match(replies.get("preview") ?? "", /Prévia da indicação/);
   const rows = db.prepare("SELECT * FROM sandbox_audit ORDER BY command_id").all();
   assert.deepEqual(rows.map(row => row.outcome), ["denied", "granted", "denied", "allowed", "created", "denied", "created", "revoked", "denied", "denied", "preview"]);
   assert.doesNotMatch(JSON.stringify(rows), /Mesmo nome|Categoria privada|Minha frase|@lid|5579988888888/);

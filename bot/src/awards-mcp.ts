@@ -1,10 +1,11 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { nomineeTypes } from "../../src/lib/types.ts";
 import { z } from "zod";
 import { devSubmissionResult, type DevSubmission } from "../../src/lib/dev-submission.ts";
 
 const categories = z.object({
-  categories: z.array(z.object({ id: z.string(), slug: z.string(), cleanName: z.string().optional(), name: z.string(), emoji: z.string(), nomineeType: z.enum(["text", "image", "person"]).optional() })),
+  categories: z.array(z.object({ id: z.string(), slug: z.string(), cleanName: z.string().optional(), name: z.string(), emoji: z.string(), nomineeType: z.enum(nomineeTypes).optional() })),
 });
 const nominees = z.object({
   nominees: z.array(z.object({
