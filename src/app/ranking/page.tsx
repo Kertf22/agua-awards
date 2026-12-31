@@ -54,11 +54,6 @@ export default async function RankingPage() {
           categoriesById={categoriesById}
           showCategory
           votedNomineeIds={votedIds}
-          emptyAction={
-            db.categories.length === 0
-              ? { href: "/categorias/nova", label: "Crie a primeira categoria" }
-              : undefined
-          }
         />
       </div>
 

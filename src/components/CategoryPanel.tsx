@@ -4,13 +4,13 @@ import { useState, type ReactNode } from "react";
 import type { Category } from "@/lib/types";
 import { SubmitNomineeForm } from "./EnviarForms";
 
-export function CategoryPanel({ category, children }: { category: Category; children: ReactNode }) {
+export function CategoryPanel({ category, closed, children }: { category: Category; closed: boolean; children: ReactNode }) {
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
 
   return (
     <div className="pt-2 sm:px-5 sm:pb-5 sm:pt-3">
-      {editing ? (
+      {editing && !closed ? (
         <section className="panel-enter mx-auto max-w-xl space-y-4 px-3 pb-3 sm:px-0 sm:pb-0">
           <button type="button" onClick={() => setEditing(false)} className="py-2 text-sm font-semibold text-water-dark">
             ← Voltar às indicações
@@ -29,7 +29,7 @@ export function CategoryPanel({ category, children }: { category: Category; chil
         <div className="panel-enter space-y-2 sm:space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-bold">Indicações</h3>
-            <button
+            {!closed && <button
               type="button"
               className="py-2 text-sm font-semibold text-water-dark sm:bg-water-dark sm:px-3 sm:text-foam"
               onClick={() => {
@@ -38,7 +38,7 @@ export function CategoryPanel({ category, children }: { category: Category; chil
               }}
             >
               + Adicionar indicação
-            </button>
+            </button>}
           </div>
           {saved && <p role="status" className="px-3 text-sm text-water-dark sm:px-0">Indicação adicionada.</p>}
           {children}

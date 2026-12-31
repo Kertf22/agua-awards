@@ -4,7 +4,7 @@ import { slugify, uniqueSlug } from "./db.ts";
 import { isDevDatabase } from "./dev-database.ts";
 import { SOUND_STICKER_IMAGE_BYTES, STICKER_AUDIO_BYTES, type DevSubmission, type DevSubmissionResult } from "./dev-submission.ts";
 import { nominationImageType, stickerAudioType } from "./nomination-image.ts";
-import { cleanCategoryName, participationError } from "./participation.ts";
+import { cleanCategoryName, participationError, submissionsClosed } from "./participation.ts";
 import { MAX_NOMINEE_IMAGE_UPLOAD_BYTES } from "./types.ts";
 
 export function devWhatsAppEnabled() {
@@ -57,7 +57,9 @@ async function insertSubmission(client: PoolClient, submission: DevSubmission, p
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 2))", [requestId]);
   const prior = await client.query(`SELECT 1 FROM ${receipts} WHERE request_id=$1`, [requestId]);
   if (prior.rowCount) return { status: "replayed", message: "Este pedido já foi processado." };
-  const season = await client.query<{ id: string }>("SELECT id FROM seasons WHERE active FOR SHARE");
+  const season = await client.query<{ id: string; closed: boolean | null }>(
+    "SELECT id, results_at <= clock_timestamp() AS closed FROM seasons WHERE active FOR SHARE",
+  );
   if (!season.rowCount) return reject("Sem temporada ativa.");
   const seasonId = season.rows[0].id;
   if (submission.operation === "list_own_nominees") {
@@ -83,6 +85,7 @@ async function insertSubmission(client: PoolClient, submission: DevSubmission, p
     }
     return { status: "listed", message: "", items: rows.map(({ requestId, category, title }) => ({ requestId, category, title })), preview };
   }
+  if (season.rows[0].closed) return reject(submissionsClosed);
   if (submission.operation === "remove_nominee" || submission.operation === "edit_nominee") {
     // Keep the creation receipt so replaying the original message cannot recreate the nominee.
     const target = await client.query<{ id: string; category: string; votes: number; participant: string; category_id: string; media: boolean }>(`SELECT n.id,c.name AS category,n.votes,r.participant_id AS participant,n.category_id,n.image_url <> '' AND c.nominee_type <> 'person' AS media

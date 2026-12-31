@@ -44,7 +44,7 @@ function NomineeRow({ nominee, resultsVisible, isPhrase }: { nominee: Nominee; r
         {isPhrase && nominee.saidBy && <small>Dita por {nominee.saidBy}</small>}
         <small>{isPhrase && "Enviada por "}{nominee.author}{resultsVisible && ` · ${nominee.votes} pontos`}</small>
       </div>
-      <div className={styles.tools}>
+      {!resultsVisible && <div className={styles.tools}>
         <AdminDialog variant="edit" title="Editar indicação" label={`Editar indicação ${nominee.title}`}
           action={updateNominee} confirm="Salvar" success="Indicação atualizada.">
           <input type="hidden" name="id" value={nominee.id} />
@@ -58,7 +58,7 @@ function NomineeRow({ nominee, resultsVisible, isPhrase }: { nominee: Nominee; r
           <input type="hidden" name="id" value={nominee.id} />
           <p>“{nominee.title}” e seus votos serão excluídos. Essa ação não pode ser desfeita.</p>
         </AdminDialog>
-      </div>
+      </div>}
     </li>
   );
 }
@@ -76,14 +76,14 @@ function CategoryRow({ category, entries, resultsVisible }: { category: Category
             <small>{nomineeLabels[category.nomineeType]} · {entries.length === 1 ? "1 indicação" : `${entries.length} indicações`}</small>
           </span>
         </button>
-        <div className={styles.tools}>
+        {!resultsVisible && <div className={styles.tools}>
           <CategoryEditor category={category} />
           <AdminDialog variant="remove" title="Excluir categoria?" label={`Excluir categoria ${category.name}`}
             action={deleteCategory} confirm="Excluir categoria" success="Categoria excluída.">
             <input type="hidden" name="id" value={category.id} />
             <p><strong>{category.name}</strong> será excluída junto com todas as indicações e votos. Essa ação não pode ser desfeita.</p>
           </AdminDialog>
-        </div>
+        </div>}
       </div>
       {expanded && <div className={styles.entries}>
         {category.description && <p>{category.description}</p>}
@@ -106,7 +106,7 @@ export function Categories({ season, categories, nominees, resultsVisible }: Dat
           <h2>{season ? `Temporada ${season}` : "Sem temporada ativa"}</h2>
           <small>{categories.length === 1 ? "1 categoria" : `${categories.length} categorias`} · {nominees.length === 1 ? "1 indicação" : `${nominees.length} indicações`}</small>
         </div>
-        {season && <CategoryEditor />}
+        {resultsVisible ? <small>Temporada encerrada</small> : season && <CategoryEditor />}
       </div>
       <div className={styles.sheet}>
         {categories.length > 0 && <div className={styles.search}>

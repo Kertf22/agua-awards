@@ -9,7 +9,7 @@ type Season = {
 };
 
 function ResultsField({ date }: { date?: string | null }) {
-  return <label>Encerramento da votação e divulgação dos resultados <small>Horário de Maceió</small>
+  return <label>Encerramento de categorias, indicações e votos <small>Horário de Maceió</small>
     <input type="datetime-local" name="resultsAt" defaultValue={date ?? ""} required />
   </label>;
 }

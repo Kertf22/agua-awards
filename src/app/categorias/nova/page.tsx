@@ -1,10 +1,16 @@
+import { readDatabase } from "@/lib/db";
+import { redirect } from "next/navigation";
+import { RefreshAtClose } from "@/components/RefreshAtClose";
 import { CreateCategoryForm } from "@/components/EnviarForms";
 
 export const instant = false;
 
-export default function NovaCategoriaPage() {
+export default async function NovaCategoriaPage() {
+  const db = await readDatabase();
+  if (db.resultsVisible) redirect("/");
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
+      {db.resultsAt && <RefreshAtClose deadline={db.resultsAt.getTime()} />}
       <section className="page-heading">
         <h1 className="page-title">
           Nova categoria

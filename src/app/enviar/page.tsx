@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { RefreshAtClose } from "@/components/RefreshAtClose";
 import Link from "next/link";
 import { Droplet } from "@/components/Droplet";
 import { SubmitNomineeForm } from "@/components/EnviarForms";
@@ -10,6 +12,7 @@ export default async function EnviarPage({
   searchParams,
 }: PageProps<"/enviar">) {
   const db = await readDatabase();
+  if (db.resultsVisible) redirect("/");
   const { categoria } = await searchParams;
   const wantedSlug = typeof categoria === "string" ? categoria : undefined;
   const preselected = findCategory(db.categories, wantedSlug);
@@ -17,6 +20,7 @@ export default async function EnviarPage({
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-5 sm:px-6 sm:pt-6">
+      {db.resultsAt && <RefreshAtClose deadline={db.resultsAt.getTime()} />}
       <section className="page-heading">
         <h1 className="page-title">
           Enviar indicação

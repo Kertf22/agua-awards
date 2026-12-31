@@ -21,10 +21,13 @@ export function normalizeParticipantPhone(value: string) {
   return `+55${national}`;
 }
 
+export const submissionsClosed = "A temporada encerrou. Categorias e indicações estão em modo de consulta.";
+
 /** Translate only known database constraints; unexpected failures must propagate. */
 export function participationError(error: unknown) {
   if (!error || typeof error !== "object" || !("constraint" in error)) return null;
   switch (error.constraint) {
+    case "submissions_closed": return submissionsClosed;
     case "categories_season_clean_name_idx":
     case "categories_season_slug_idx": return "Já existe uma categoria com esse nome nesta temporada.";
     case "category_clean_name_required": return "O nome deve conter letras ou números.";

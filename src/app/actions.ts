@@ -1,7 +1,7 @@
 "use server";
 import { isNomineeType } from "@/lib/types";
 
-import { cleanCategoryName, participationError } from "@/lib/participation";
+import { cleanCategoryName, participationError, submissionsClosed } from "@/lib/participation";
 import { notifyChange } from "@/lib/notify-change";
 import { randomUUID } from "node:crypto";
 import { UTApi } from "uploadthing/server";
@@ -124,6 +124,7 @@ export async function createNominee(formData: FormData): Promise<ActionResult> {
   const category = await getCategoryById(categoryId);
   if (!category) return { ok: false, message: "Categoria não encontrada." };
 
+  if (category.closed) return { ok: false, message: submissionsClosed };
   if (category.nomineeType === "audio") return { ok: false, message: "Envie o áudio pelo WhatsApp e responda com !agua indicar." };
   const isImage = category.nomineeType === "image";
   const title = text(formData, "title");

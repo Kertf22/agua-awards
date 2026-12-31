@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { Category, Nominee } from "@/lib/types";
 import { StickerSound } from "./StickerSound";
 import { Droplet } from "./Droplet";
@@ -10,15 +9,12 @@ export function RankingList({
   showCategory = false,
   votedNomineeId,
   votedNomineeIds,
-  emptyAction = { href: "/enviar", label: "Envie a primeira" },
 }: {
   nominees: Nominee[];
   categoriesById?: Map<string, Category>;
   showCategory?: boolean;
   votedNomineeId?: string | null;
   votedNomineeIds?: Set<string>;
-  /** Link do estado vazio (ex.: criar categoria quando ainda não há nenhuma). */
-  emptyAction?: { href: string; label: string };
 }) {
   const isVoted = (id: string) =>
     votedNomineeId === id || Boolean(votedNomineeIds?.has(id));
@@ -26,13 +22,7 @@ export function RankingList({
   if (nominees.length === 0) {
     return (
       <p className="rounded-lg px-5 py-8 text-center text-sm text-faded">
-        Nenhuma indicação por aqui ainda.{" "}
-        <Link
-          href={emptyAction.href}
-          className="font-semibold text-water-dark underline underline-offset-4 hover:text-water"
-        >
-          {emptyAction.label}
-        </Link>
+        Nenhuma indicação nesta temporada.
       </p>
     );
   }

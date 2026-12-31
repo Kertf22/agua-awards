@@ -183,13 +183,14 @@ export async function getNomineeById(id: string): Promise<Nominee | null> {
   return rows[0] ? toNominee(rows[0]) : null;
 }
 
-export async function getCategoryById(id: string): Promise<Category | null> {
+export async function getCategoryById(id: string) {
   await ensureDatabase();
-  const { rows } = await getPool().query<CategoryRow>(
-    "SELECT * FROM categories WHERE id = $1 AND season_id = (SELECT id FROM seasons WHERE active)",
+  const { rows } = await getPool().query<CategoryRow & { closed: boolean }>(
+    `SELECT c.*, COALESCE(s.results_at <= clock_timestamp(), false) AS closed
+     FROM categories c JOIN seasons s ON s.id=c.season_id WHERE c.id=$1 AND s.active`,
     [id],
   );
-  return rows[0] ? toCategory(rows[0]) : null;
+  return rows[0] ? { ...toCategory(rows[0]), closed: rows[0].closed } : null;
 }
 
 export async function listCategorySlugs(): Promise<string[]> {

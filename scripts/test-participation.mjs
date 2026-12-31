@@ -68,6 +68,21 @@ try {
   await database.query(sql);
   assert.equal((await types())[0].nominee_type, 'text');
   assert.equal((await database.query("SELECT title FROM nominees WHERE id='old-audio'")).rows[0].title, 'teste');
+  await database.query("UPDATE seasons SET results_at=clock_timestamp() WHERE active");
+  const closed = { constraint: 'submissions_closed' };
+  await assert.rejects(category('late', 'Categoria atrasada'), closed);
+  await assert.rejects(nominate('late'), closed);
+  for (const statement of [
+    "UPDATE categories SET name='Alterada' WHERE id='one'",
+    "DELETE FROM categories WHERE id='one'",
+    "UPDATE nominees SET title='Alterada' WHERE id='n0'",
+    "DELETE FROM nominees WHERE id='n0'",
+  ]) await assert.rejects(database.query(statement), closed);
+  await database.query(sql);
+  await database.query("UPDATE seasons SET results_at=now()+interval '1 hour' WHERE active");
+  await category('late', 'Categoria reaberta');
+  await nominate('late');
+  console.log('OK: encerramento bloqueia criação, edição e exclusão no banco e permite reabertura.');
   console.log('OK: migração preserva indicação, temporada anterior e escolha posterior do admin.');
   console.log('OK: telefone, chave normalizada, duplicatas, edições, envios concorrentes sem limite e temporadas.');
 } finally {

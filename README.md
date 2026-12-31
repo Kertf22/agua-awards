@@ -146,7 +146,7 @@ Streamable HTTP e a URL `https://<host>/api/mcp`. Configure o cabeçalho
 
 ## Encerramento e Wrapped
 
-No horário definido em `seasons.results_at`, a temporada ativa deixa de aceitar votos, trocas e retiradas. O ranking e `/wrapped` ficam disponíveis para todos os participantes autenticados, mesmo sem votos. Sem horário definido, a votação permanece aberta e os resultados ficam em sigilo. O admin pode conferir a prévia em `/admin/wrapped`. Adiar a divulgação para uma data futura reabre a votação.
+No horário definido em `seasons.results_at`, a temporada ativa bloqueia votos, trocas e retiradas, além de criação, edição e exclusão de categorias e indicações pelo site, painel e WhatsApp. Vale o horário da gravação no banco, inclusive para envios na fila. O ranking e `/wrapped` ficam disponíveis para todos os participantes autenticados, mesmo sem votos. Sem horário definido, a votação permanece aberta e os resultados ficam em sigilo. O admin pode conferir a prévia em `/admin/wrapped`. Adiar a divulgação para uma data futura reabre a votação e os envios.
 
 ## Reações ao vivo do Wrapped
 

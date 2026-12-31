@@ -163,3 +163,31 @@ LEFT JOIN (
          (count(*) FILTER (WHERE score=2))::int AS silver
   FROM podium_votes GROUP BY nominee_id
 ) v ON v.nominee_id=n.id;
+
+-- Enforce the cutoff at write time, including WhatsApp jobs and uploads already in flight.
+CREATE OR REPLACE FUNCTION require_open_submissions() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  deadline timestamptz;
+BEGIN
+  IF TG_TABLE_NAME = 'categories' THEN
+    SELECT results_at INTO deadline FROM seasons
+      WHERE active AND id IN (OLD.season_id, NEW.season_id) FOR SHARE;
+  ELSE
+    SELECT s.results_at INTO deadline FROM seasons s
+      WHERE s.active AND EXISTS (
+        SELECT 1 FROM categories c WHERE c.season_id=s.id AND c.id IN (OLD.category_id, NEW.category_id)
+      ) FOR SHARE;
+  END IF;
+  IF deadline <= clock_timestamp() THEN
+    RAISE EXCEPTION 'Submissions closed' USING ERRCODE='23514', CONSTRAINT='submissions_closed';
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $$;
+
+CREATE OR REPLACE TRIGGER category_submission_window
+  BEFORE INSERT OR UPDATE OR DELETE ON categories
+  FOR EACH ROW EXECUTE FUNCTION require_open_submissions();
+CREATE OR REPLACE TRIGGER nominee_submission_window
+  BEFORE INSERT OR UPDATE OR DELETE ON nominees
+  FOR EACH ROW EXECUTE FUNCTION require_open_submissions();

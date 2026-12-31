@@ -1,3 +1,4 @@
+import { RefreshAtClose } from "@/components/RefreshAtClose";
 import Link from "next/link";
 import { isAdmin } from "@/lib/admin";
 import { isDevParticipantDatabase } from "@/lib/dev-database";
@@ -23,7 +24,10 @@ const sections = [
 async function ActiveCategories() {
   const db = await readDatabase();
   const { rows } = await getPool().query<{ name: string }>("SELECT name FROM seasons WHERE active");
-  return <Categories season={rows[0]?.name} categories={db.categories} nominees={db.nominees} resultsVisible={db.resultsVisible} />;
+  return <>
+    {!db.resultsVisible && db.resultsAt && <RefreshAtClose deadline={db.resultsAt.getTime()} />}
+    <Categories season={rows[0]?.name} categories={db.categories} nominees={db.nominees} resultsVisible={db.resultsVisible} />
+  </>;
 }
 
 async function WrappedNarration() {

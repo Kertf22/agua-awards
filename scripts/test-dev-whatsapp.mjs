@@ -56,7 +56,20 @@ try {
   assert.equal((await send({ ...image, input: { ...image.input, content: text.input.content } })).status, 'rejected');
   assert.equal((await send(image)).status, 'created');
   const list = { operation: 'list_own_nominees', input: { ...identity, requestId: '0'.repeat(64) } };
+  await pool.query("UPDATE seasons SET results_at=clock_timestamp() WHERE active");
+  for (const submission of [
+    { ...category, input: { ...category.input, categoryName: "Nova" } },
+    { ...text, input: { ...text.input, title: "Outra" } },
+    { operation: "edit_nominee", input: { ...identity, originalRequestId: text.input.requestId, value: "Outra" } },
+    { operation: "remove_nominee", input: { ...identity, originalRequestId: text.input.requestId } },
+  ]) {
+    const result = await send({ ...submission, input: { ...submission.input, requestId: "fd".repeat(32) } });
+    assert.equal(result.status, "rejected");
+    assert.match(result.message, /temporada encerrou/);
+  }
+  assert.equal((await send(text)).status, "replayed");
   const own = await send(list);
+  await pool.query("UPDATE seasons SET results_at=NULL WHERE active");
   assert.equal(own.status, 'listed');
   assert.equal(own.preview, undefined);
   assert.deepEqual(own.items.map(item => item.title), ['avante', 'Frase citada']);

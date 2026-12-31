@@ -41,13 +41,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
 
       {db.resultsVisible ? (
         <section className="flex flex-wrap items-center gap-4 bg-foam p-4 sm:px-10">
-          <h2 className="font-bold">Votação encerrada</h2>
+          <h2 className="font-bold">Temporada encerrada</h2>
           <Link href="/wrapped" className="rounded-lg bg-water-dark px-4 py-3 font-bold text-white">▶ Assistir ao Wrapped</Link>
           <Link href="/ranking" className="font-semibold text-water-dark underline">Ver resultados</Link>
         </section>
       ) : db.resultsAt && (
         <p className="bg-foam p-4 text-sm sm:px-10">
-          Votação até {db.resultsAt.toLocaleString("pt-BR", { timeZone: "America/Maceio", dateStyle: "short", timeStyle: "short" })} (Maceió). O Wrapped será liberado em seguida.
+          Categorias, indicações e votos até {db.resultsAt.toLocaleString("pt-BR", { timeZone: "America/Maceio", dateStyle: "short", timeStyle: "short" })} (Maceió). O Wrapped será liberado em seguida.
           <RefreshAtClose deadline={db.resultsAt.getTime()} />
         </p>
       )}
@@ -55,13 +55,13 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       <section id="categorias" className="scroll-mt-16 py-4 sm:px-10 sm:py-7">
         <div className="mb-1 flex items-center justify-between gap-2 sm:mb-3 sm:justify-start">
           <h2 className="text-lg font-bold">Categorias</h2>
-          <Link
+          {!db.resultsVisible && <Link
             href="/categorias/nova"
             aria-label="Criar categoria"
             className="inline-grid size-11 place-items-center text-2xl text-water-dark hover:bg-water/10"
           >
             <span aria-hidden>+</span>
-          </Link>
+          </Link>}
         </div>
         {db.categories.length ? (
           <ul className="space-y-2">
@@ -96,7 +96,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         <span className="hidden group-open/category:inline">−</span>
                       </span>
                     </summary>
-                    <CategoryPanel category={category}>
+                    <CategoryPanel category={category} closed={db.resultsVisible}>
                       {entries.length ? (
                         <>
                           <section aria-label="Seu pódio" className="rounded-lg bg-foam p-3 sm:p-4">
