@@ -9,7 +9,7 @@ type Season = {
 };
 
 function ResultsField({ date }: { date?: string | null }) {
-  return <label>Divulgação dos resultados <small>Horário de Maceió</small>
+  return <label>Encerramento da votação e divulgação dos resultados <small>Horário de Maceió</small>
     <input type="datetime-local" name="resultsAt" defaultValue={date ?? ""} required />
   </label>;
 }
@@ -31,7 +31,7 @@ export async function Seasons() {
   return (
     <section aria-label="Temporadas">
       <div className={styles.toolbar}>
-        <div className={styles.grow}><h2>Divulgação</h2><small>Horário de Maceió</small></div>
+        <div className={styles.grow}><h2>Encerramento e divulgação</h2><small>Horário de Maceió</small></div>
         <AdminDialog variant="add" title="Nova temporada" label="Nova temporada" action={createSeason} confirm="Iniciar temporada" success="Temporada iniciada.">
           <label>Nome da temporada<input name="name" maxLength={80} required placeholder="Ex.: 2027" /></label>
           <ResultsField />
@@ -46,7 +46,7 @@ export async function Seasons() {
               <small>{season.categories} {season.categories === 1 ? "categoria" : "categorias"} · {season.nominees} {season.nominees === 1 ? "indicação" : "indicações"}{season.votes !== null && ` · ${season.votes} pontos`}</small>
             </div>
             <div className={styles.date}><small>{season.votes === null ? "Divulgação" : "Divulgado"}</small>{displayDate(season.results_at_local)}</div>
-            <AdminDialog variant="calendar" title="Horário de divulgação" label={`Alterar horário de ${season.name}`}
+            <AdminDialog variant="calendar" title="Encerramento e divulgação" label={`Alterar horário de ${season.name}`}
               action={updateSeasonResults} confirm="Alterar horário" success="Horário atualizado.">
               <input type="hidden" name="id" value={season.id} />
               <p>Temporada: <strong>{season.name}</strong></p>

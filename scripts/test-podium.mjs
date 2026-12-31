@@ -64,7 +64,18 @@ try {
   assert.deepEqual(rankNominees(tie).map(n => n.position), [1,1,3]);
   assert.deepEqual(slides(tie).map(s => s.winners.length), [1,2]);
   assert.equal(slides(hidden.nominees)[0].winners.length,0);
-  console.log('OK: migração, sigilo, concorrência, troca, retirada, desempate e Wrapped.');
+  await database.query("UPDATE seasons SET results_at = now() + interval '1 hour' WHERE active");
+  assert.equal((await readDatabase()).resultsVisible, false);
+  assert.equal(await vote('a',3), 'ok');
+  await database.query("UPDATE seasons SET results_at = now() WHERE active");
+  assert.equal(await applyVote('d','q',3), 'closed');
+  assert.equal(await vote('a',2), 'closed');
+  assert.equal(await vote('c',0), 'closed');
+  const released = await readDatabase();
+  assert.equal(released.resultsVisible, true);
+  assert.deepEqual(slides(released.nominees.filter(n => n.categoryId === 'one')), slides(await entries()));
+  assert.deepEqual(await scores(), {a:3,b:3,c:1});
+  console.log('OK: encerramento, migração, sigilo, concorrência, troca, retirada, desempate e Wrapped.');
 } finally {
   await database.end();
   if (started) execFileSync('pg_ctl', ['-D', data, '-m', 'fast', '-w', 'stop']);

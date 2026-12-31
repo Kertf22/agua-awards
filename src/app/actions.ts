@@ -103,6 +103,7 @@ export async function voteForNominee(
   const user = await currentUser();
   if (!user) return { ok: false, message: "Informe seu nome para entrar." };
   const applied = await applyVote(nomineeId, user.id, score);
+  if (applied === "closed") return { ok: false, message: "Votação encerrada." };
   if (applied === "missing") return { ok: false, message: "Indicação não encontrada." };
   notifyChange();
 

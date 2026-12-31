@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Água Awards Wrapped — demonstraç
 export default async function WrappedDemoPage() {
   // Fictional data needs no cookies, so wait for the request explicitly: after() reads the clock.
   await connection();
-  const { slides } = await loadWrapped(true);
+  const slides = await loadWrapped("demo");
   if (!slides) notFound();
   // Start generating the narrator voice while the start screen is up.
   after(() => warmNarrations(spokenClips(slides)));

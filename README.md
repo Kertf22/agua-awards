@@ -43,7 +43,7 @@ Para mostrar os perfis do WhatsApp na aba **Participantes** do Preview, rode na 
 
 ## Administração
 
-Em [`/admin`](http://localhost:3000/admin), use **Categorias** para buscar, editar ou expandir uma categoria e gerenciar indicações. Em **Temporadas**, ajuste a divulgação ou inicie uma nova edição. Em DEV, **Participantes** reúne as permissões do WhatsApp e o histórico recente. Todas as abas aceitam `admin` com `ADMIN_PASSWORD` ou `thiago` com `ADMIN_THIAGO_PASSWORD`. Remover ou trocar uma senha invalida as sessões daquele usuário.
+Em [`/admin`](http://localhost:3000/admin), use **Categorias** para buscar, editar ou expandir uma categoria e gerenciar indicações. Em **Temporadas**, ajuste o horário de encerramento e divulgação (Maceió) ou inicie uma nova edição. Em DEV, **Participantes** reúne as permissões do WhatsApp e o histórico recente. Todas as abas aceitam `admin` com `ADMIN_PASSWORD` ou `thiago` com `ADMIN_THIAGO_PASSWORD`. Remover ou trocar uma senha invalida as sessões daquele usuário.
 
 ## Banco — Neon Postgres
 
@@ -84,7 +84,6 @@ scripts/check-db.mjs  verificação rápida da conexão
 ## Próximos passos possíveis
 
 - Verificação de posse do telefone antes da liberação pública
-- Encerramento da votação com tela de vencedores
 - ORM (Drizzle/Prisma) e migrations formais, se o schema crescer
 
 ## Milestones: atualizações ao vivo com SSE
@@ -144,6 +143,10 @@ Streamable HTTP e a URL `https://<host>/api/mcp`. Configure o cabeçalho
 - `list_categories` lista as categorias da temporada ativa.
 - `list_nominees` lista as indicações, com filtro opcional `categorySlug`.
 - `get_rankings` retorna posições e pontos após a divulgação, com o mesmo filtro opcional.
+
+## Encerramento e Wrapped
+
+No horário definido em `seasons.results_at`, a temporada ativa deixa de aceitar votos, trocas e retiradas. O ranking e `/wrapped` ficam disponíveis para todos os participantes autenticados, mesmo sem votos. Sem horário definido, a votação permanece aberta e os resultados ficam em sigilo. O admin pode conferir a prévia em `/admin/wrapped`. Adiar a divulgação para uma data futura reabre a votação.
 
 ## Reações ao vivo do Wrapped
 

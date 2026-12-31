@@ -7,11 +7,13 @@ export function NomineeCard({
   nominee,
   rank,
   score,
+  votingClosed,
   totalVotesInCategory,
 }: {
   nominee: Nominee;
   rank?: number;
   score: number;
+  votingClosed: boolean;
   totalVotesInCategory: number;
 }) {
   const voted = score > 0;
@@ -80,10 +82,7 @@ export function NomineeCard({
           </div>
         </div>}
 
-        <VoteButton
-          nomineeId={nominee.id}
-          score={score}
-        />
+        {!votingClosed && <VoteButton nomineeId={nominee.id} score={score} />}
       </div>
     </article>
   );

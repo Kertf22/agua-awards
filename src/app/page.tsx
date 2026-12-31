@@ -1,6 +1,7 @@
 import { findCategory } from "@/lib/participation";
 import Image from "next/image";
 import Link from "next/link";
+import { RefreshAtClose } from "@/components/RefreshAtClose";
 import { CategoryPanel } from "@/components/CategoryPanel";
 import { NomineeCard } from "@/components/NomineeCard";
 import type { Nominee } from "@/lib/types";
@@ -37,6 +38,19 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           sizes="(max-width: 640px) 33vw, 288px"
         />
       </section>
+
+      {db.resultsVisible ? (
+        <section className="flex flex-wrap items-center gap-4 bg-foam p-4 sm:px-10">
+          <h2 className="font-bold">Votação encerrada</h2>
+          <Link href="/wrapped" className="rounded-lg bg-water-dark px-4 py-3 font-bold text-white">▶ Assistir ao Wrapped</Link>
+          <Link href="/ranking" className="font-semibold text-water-dark underline">Ver resultados</Link>
+        </section>
+      ) : db.resultsAt && (
+        <p className="bg-foam p-4 text-sm sm:px-10">
+          Votação até {db.resultsAt.toLocaleString("pt-BR", { timeZone: "America/Maceio", dateStyle: "short", timeStyle: "short" })} (Maceió). O Wrapped será liberado em seguida.
+          <RefreshAtClose deadline={db.resultsAt.getTime()} />
+        </p>
+      )}
 
       <section id="categorias" className="scroll-mt-16 py-4 sm:px-10 sm:py-7">
         <div className="mb-1 flex items-center justify-between gap-2 sm:mb-3 sm:justify-start">
@@ -87,7 +101,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         <>
                           <section aria-label="Seu pódio" className="rounded-lg bg-foam p-3 sm:p-4">
                             <h4 className="font-bold">Seu pódio</h4>
-                            <p className="mt-1 text-sm">Escolha até três indicações. Toque numa medalha ocupada para substituí-la. Se as duas indicações já têm medalha, elas trocam de lugar.</p>
+                            {!db.resultsVisible && <p className="mt-1 text-sm">Escolha até três indicações. Toque numa medalha ocupada para substituí-la. Se as duas indicações já têm medalha, elas trocam de lugar.</p>}
                             <ol className="mt-3 grid gap-2 sm:grid-cols-3">
                               {podium.map((entry, index) => (
                                 <li key={index} className="flex min-w-0 items-center gap-2 rounded-lg bg-card px-3 py-2">
@@ -112,6 +126,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                                 key={nominee.id}
                                 nominee={nominee}
                                 rank={nominee.position}
+                                votingClosed={db.resultsVisible}
                                 score={votes[nominee.id] ?? 0}
                                 totalVotesInCategory={totalVotes}
                               />
@@ -129,11 +144,6 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
           </ul>
         ) : (
           <p className="px-3 py-4 text-faded sm:px-0">Nenhuma categoria cadastrada.</p>
-        )}
-        {db.resultsVisible && (
-          <Link href="/ranking" className="mx-3 mt-4 inline-block sm:mx-0 text-sm font-semibold text-water-dark underline">
-            Ver resultados
-          </Link>
         )}
       </section>
     </div>

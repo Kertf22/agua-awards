@@ -74,7 +74,7 @@ export function ensureDatabase(): Promise<void> {
       const schema = await readFile(join(process.cwd(), "db/schema.sql"), "utf8");
       await pool.query(schema);
       if (tablesExisted) return;
-      await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ('initial', EXTRACT(YEAR FROM CURRENT_DATE)::int::text, true, '2026-12-31T22:30:00-03:00') ON CONFLICT DO NOTHING`);
+      await pool.query(`INSERT INTO seasons (id, name, active, results_at) VALUES ('initial', EXTRACT(YEAR FROM CURRENT_DATE)::int::text, true, '2026-12-31T23:30:00-03:00') ON CONFLICT DO NOTHING`);
 
 
     })().catch((error) => {
@@ -244,15 +244,18 @@ export async function insertNominee(nominee: Nominee, userId: string, nomineeTyp
 }
 
 /** Registra ou altera a nota de uma indicação. */
-export async function applyVote(nomineeId: string, userId: string, score: number): Promise<"ok" | "missing"> {
+export async function applyVote(nomineeId: string, userId: string, score: number): Promise<"ok" | "missing" | "closed"> {
   await ensureDatabase();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [userId]);
-    const { rows } = await client.query<{ category_id: string }>(
-      "SELECT n.category_id FROM nominees n JOIN categories c ON c.id=n.category_id JOIN seasons s ON s.id=c.season_id WHERE n.id=$1 AND s.active AND s.podium FOR SHARE OF s, n", [nomineeId]);
+    const { rows } = await client.query<{ category_id: string; closed: boolean | null }>(
+      `SELECT n.category_id, s.results_at <= clock_timestamp() AS closed
+       FROM nominees n JOIN categories c ON c.id=n.category_id JOIN seasons s ON s.id=c.season_id
+       WHERE n.id=$1 AND s.active AND s.podium FOR SHARE OF s, n`, [nomineeId]);
     if (!rows[0]) { await client.query("ROLLBACK"); return "missing"; }
+    if (rows[0].closed) { await client.query("ROLLBACK"); return "closed"; }
     // Remove both slots before reinserting so neither unique key is violated mid-swap.
     const categoryId = rows[0].category_id;
     const { rows: displaced } = await client.query<{ nominee_id: string; score: number }>(

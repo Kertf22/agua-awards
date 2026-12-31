@@ -10,7 +10,7 @@ export async function GET(request: Request, context: { params: Promise<{ hash: s
   const { hash } = await context.params;
   const params = new URL(request.url).searchParams;
   const demo = params.has("demo");
-  const { slides } = await loadWrapped(demo);
+  const slides = await loadWrapped(demo ? "demo" : "narration");
   const slide = slides?.find((s) => spokenTexts(s).some((t) => narrationHash(t) === hash));
   const text = slide && spokenTexts(slide).find((t) => narrationHash(t) === hash);
   if (!slide || !text) return new Response(null, { status: 404 });

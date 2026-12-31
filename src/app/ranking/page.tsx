@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RefreshAtClose } from "@/components/RefreshAtClose";
 import { Droplet } from "@/components/Droplet";
 import { RankingList } from "@/components/RankingList";
 import { readDatabase, rankNominees } from "@/lib/db";
@@ -17,6 +18,7 @@ export default async function RankingPage() {
     return (
       <div className="mx-auto max-w-6xl px-4 py-12">
         <section className="page-heading">
+          {db.resultsAt && <RefreshAtClose deadline={db.resultsAt.getTime()} />}
           <h1 className="page-title">Resultados em sigilo</h1>
         <p className="mt-4">{date ? `Divulgação em ${date} (horário de Maceió).` : "Divulgação ainda sem data definida."}</p>
         </section>
@@ -36,6 +38,7 @@ export default async function RankingPage() {
           <h1 className="page-title">
             Resultados da temporada
           </h1>
+          <Link href="/wrapped" className="mt-4 inline-block font-bold text-water-dark underline">▶ Assistir ao Wrapped</Link>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-ink sm:text-lg">
             <span className="font-mono text-sm text-ink">
               {totalVotes} {totalVotes === 1 ? "ponto" : "pontos"}
@@ -89,7 +92,7 @@ export default async function RankingPage() {
                     href={`/categorias/${category.slug}`}
                     className="shrink-0 rounded-full bg-water-dark px-4 py-1.5 text-xs font-semibold text-ink transition hover:bg-water-dark"
                   >
-                    Votar →
+                    Ver categoria →
                   </Link>
                 </div>
                 <div className="mt-4">

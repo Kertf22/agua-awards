@@ -41,7 +41,7 @@ const THEMES: Record<WrappedSlide["kind"], string> = {
   outro: styles.themeMelon,
 };
 
-export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; soundtrack?: Soundtrack }) {
+export function WrappedPlayer({ slides, soundtrack, backHref = "/admin" }: { backHref?: "/" | "/admin"; slides: WrappedSlide[]; soundtrack?: Soundtrack }) {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -266,7 +266,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
           <button type="button" onClick={start} className={`${styles.play} ${styles.rise}`} style={{ "--i": 4 } as CSSProperties}>
             <span aria-hidden>▶</span> Começar
           </button>
-          <a href="/admin" className={`${styles.ghost} ${styles.rise}`} style={{ "--i": 5 } as CSSProperties}>Voltar à administração</a>
+          <a href={backHref} className={`${styles.ghost} ${styles.rise}`} style={{ "--i": 5 } as CSSProperties}>{backHref === "/" ? "Voltar ao início" : "Voltar à administração"}</a>
         </div>
       </div>
     );
@@ -298,7 +298,7 @@ export function WrappedPlayer({ slides, soundtrack }: { slides: WrappedSlide[]; 
         <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? "Continuar" : "Pausar"}>{paused ? "▶" : "❚❚"}</button>
         <button type="button" onClick={() => setMuted((m) => !m)} aria-pressed={!muted} aria-label={videoUrl ? (muted ? "Ativar som do vídeo" : "Silenciar vídeo") : (muted ? "Ativar música" : "Silenciar música")}>{muted ? "🔇" : "♪"}</button>
         <button type="button" onClick={() => setCaptions((c) => !c)} aria-pressed={captions} aria-label="Legendas">CC</button>
-        <a href="/admin" aria-label="Fechar">✕</a>
+        <a href={backHref} aria-label="Fechar">✕</a>
       </div>
 
       {voiced && (
